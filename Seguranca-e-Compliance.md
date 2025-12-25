@@ -1,0 +1,274 @@
+# Seguranca e Compliance
+
+## Visao Geral
+
+A plataforma implementa seguranca em multiplas camadas seguindo padroes enterprise.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    SECURITY LAYERS                           │
+├─────────────────────────────────────────────────────────────┤
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐          │
+│  │    WAF      │  │   CORS      │  │    CSP      │          │
+│  │  (Cloud)    │  │  Headers    │  │  Headers    │          │
+│  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘          │
+│         └────────────────┼────────────────┘                  │
+│                          │                                   │
+│  ┌─────────────┐  ┌──────▼──────┐  ┌─────────────┐          │
+│  │    Rate     │  │    JWT      │  │   Input     │          │
+│  │   Limiting  │  │   Auth      │  │ Sanitization│          │
+│  └─────────────┘  └─────────────┘  └─────────────┘          │
+│                          │                                   │
+│                 ┌────────▼────────┐                          │
+│                 │  Zero Trust     │                          │
+│                 │  Architecture   │                          │
+│                 └─────────────────┘                          │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## Autenticacao JWT
+
+### Configuracao
+
+```python
+# core/auth/jwt_manager.py
+
+class JWTManager:
+    def __init__(self):
+        self.secret = os.getenv('JWT_SECRET')
+        self.algorithm = 'HS256'
+        self.access_token_expire = timedelta(hours=1)
+        self.refresh_token_expire = timedelta(days=7)
+
+    def create_access_token(self, user_id: str) -> str:
+        payload = {
+            'sub': user_id,
+            'exp': datetime.utcnow() + self.access_token_expire,
+            'iat': datetime.utcnow(),
+            'type': 'access'
+        }
+        return jwt.encode(payload, self.secret, algorithm=self.algorithm)
+
+    def verify_token(self, token: str) -> dict:
+        try:
+            payload = jwt.decode(
+                token,
+                self.secret,
+                algorithms=[self.algorithm]
+            )
+            return payload
+        except jwt.ExpiredSignatureError:
+            raise AuthError('Token expirado')
+        except jwt.InvalidTokenError:
+            raise AuthError('Token invalido')
+```
+
+### Middleware
+
+```python
+# core/auth/jwt_validator.py
+
+def require_auth(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        token = request.headers.get('Authorization', '').replace('Bearer ', '')
+
+        if not token:
+            return jsonify({'error': 'Token nao fornecido'}), 401
+
+        try:
+            payload = jwt_manager.verify_token(token)
+            g.user_id = payload['sub']
+        except AuthError as e:
+            return jsonify({'error': str(e)}), 401
+
+        return f(*args, **kwargs)
+    return decorated
+```
+
+## Rate Limiting
+
+### Configuracao
+
+```python
+# core/security/production_rate_limiter.py
+
+RATE_LIMITS = {
+    'chat': '20/minute',
+    'auth': '5/minute',
+    'api': '100/minute',
+    'feedback': '10/minute'
+}
+
+class RateLimiter:
+    def __init__(self):
+        self.limiter = Limiter(
+            key_func=get_remote_address,
+            storage_uri="memory://"
+        )
+
+    def limit(self, endpoint_type: str):
+        limit = RATE_LIMITS.get(endpoint_type, '100/minute')
+        return self.limiter.limit(limit)
+```
+
+## Input Sanitization
+
+### Bleach
+
+```python
+# core/validation/sanitizer.py
+
+import bleach
+
+ALLOWED_TAGS = ['b', 'i', 'u', 'p', 'br']
+ALLOWED_ATTRIBUTES = {}
+
+def sanitize_input(text: str) -> str:
+    # Remove HTML malicioso
+    cleaned = bleach.clean(
+        text,
+        tags=ALLOWED_TAGS,
+        attributes=ALLOWED_ATTRIBUTES,
+        strip=True
+    )
+
+    # Remove caracteres de controle
+    cleaned = ''.join(
+        char for char in cleaned
+        if unicodedata.category(char) != 'Cc'
+    )
+
+    return cleaned.strip()
+```
+
+### Pydantic Validation
+
+```python
+from pydantic import BaseModel, validator
+
+class ChatRequest(BaseModel):
+    message: str
+    persona: str
+
+    @validator('message')
+    def validate_message(cls, v):
+        if len(v) > 2000:
+            raise ValueError('Mensagem muito longa')
+        return sanitize_input(v)
+
+    @validator('persona')
+    def validate_persona(cls, v):
+        if v not in ['dr-gasnelio', 'ga']:
+            raise ValueError('Persona invalida')
+        return v
+```
+
+## CORS
+
+```python
+# core/security/custom_cors.py
+
+CORS_CONFIG = {
+    'origins': [
+        'https://roteirosdedispensacao.com',
+        'https://www.roteirosdedispensacao.com'
+    ],
+    'methods': ['GET', 'POST', 'OPTIONS'],
+    'allow_headers': ['Content-Type', 'Authorization'],
+    'expose_headers': ['X-Request-ID'],
+    'supports_credentials': True,
+    'max_age': 86400
+}
+
+def configure_cors(app):
+    CORS(app, resources={
+        r"/api/*": CORS_CONFIG
+    })
+```
+
+## Headers de Seguranca
+
+```python
+# core/security/security_framework.py
+
+@app.after_request
+def add_security_headers(response):
+    # Content Security Policy
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: https:; "
+        "connect-src 'self' https://api.openrouter.ai;"
+    )
+
+    # Outros headers
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['X-XSS-Protection'] = '1; mode=block'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Permissions-Policy'] = 'geolocation=(), microphone=()'
+
+    return response
+```
+
+## LGPD Compliance
+
+### Principios
+
+| Principio | Implementacao |
+|-----------|---------------|
+| Finalidade | Dados usados apenas para educacao |
+| Adequacao | Coleta minima necessaria |
+| Necessidade | Sem dados sensiveis extras |
+| Transparencia | Politica de privacidade clara |
+| Seguranca | Criptografia e controles |
+
+### Direitos do Usuario
+
+```python
+# core/lgpd/user_rights.py
+
+class LGPDService:
+    def export_user_data(self, user_id: str) -> dict:
+        """Direito de acesso aos dados"""
+        return {
+            'profile': get_user_profile(user_id),
+            'progress': get_user_progress(user_id),
+            'chat_history': get_chat_history(user_id)
+        }
+
+    def delete_user_data(self, user_id: str) -> bool:
+        """Direito ao esquecimento"""
+        delete_chat_history(user_id)
+        delete_user_progress(user_id)
+        anonymize_user_profile(user_id)
+        return True
+
+    def rectify_user_data(self, user_id: str, data: dict) -> bool:
+        """Direito de retificacao"""
+        update_user_profile(user_id, data)
+        return True
+```
+
+## WCAG 2.1 AA
+
+### Checklist
+
+| Criterio | Status |
+|----------|--------|
+| 1.1.1 Texto alternativo | OK |
+| 1.3.1 Info e relacoes | OK |
+| 1.4.3 Contraste | OK |
+| 2.1.1 Teclado | OK |
+| 2.4.1 Bypass blocks | OK |
+| 3.1.1 Idioma da pagina | OK |
+| 4.1.1 Parsing | OK |
+| 4.1.2 Name, Role, Value | OK |
+
+## Subpaginas
+
+- [Autenticacao JWT](Seguranca-Autenticacao)
+- [LGPD](Seguranca-LGPD)
+- [Acessibilidade WCAG](Seguranca-Acessibilidade)
