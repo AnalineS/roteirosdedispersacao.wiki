@@ -9,6 +9,7 @@ Plataforma educacional para orientacao sobre dispensacao de medicamentos para ha
 | [Arquitetura](Arquitetura) | Visao geral do sistema e stack |
 | [Sistema de Personas](Sistema-de-Personas) | Dr. Gasnelio e Ga |
 | [Sistema RAG](Sistema-RAG) | Base de conhecimento |
+| [Busca PCDT](Sistema-de-Busca-PCDT) | Auto-sugestoes e filtros medicos |
 | [Funcionalidades](Funcionalidades) | Chat, modulos, gamificacao |
 | [Seguranca](Seguranca-e-Compliance) | LGPD, acessibilidade |
 | [Testes](Testes-e-QA) | 15 tipos de testes |

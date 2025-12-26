@@ -5,13 +5,46 @@
 A plataforma oferece multiplas funcionalidades educacionais integradas.
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    FUNCIONALIDADES                           │
-├─────────────┬─────────────┬─────────────┬─────────────────────┤
-│    Chat     │  Educacional│ Gamificacao │    Simulador       │
-│  IA Dual    │   Modulos   │   Pontos    │  Medicamentos      │
-└─────────────┴─────────────┴─────────────┴─────────────────────┘
+┌───────────────────────────────────────────────────────────────────────┐
+│                         FUNCIONALIDADES                                │
+├───────────┬───────────┬───────────┬───────────┬───────────────────────┤
+│   Busca   │   Chat    │ Educacional│ Gamificacao│    Simulador        │
+│   PCDT    │  IA Dual  │   Modulos  │   Pontos   │  Medicamentos       │
+└───────────┴───────────┴───────────┴───────────┴───────────────────────┘
 ```
+
+## Busca PCDT
+
+Sistema de busca inteligente baseado na taxonomia clinica (PCDT).
+
+### Recursos
+
+- Auto-sugestoes ao digitar (300ms debounce)
+- Matching de sinonimos (rifampicina → rifampin, RIF)
+- Filtros por categoria medica (chips)
+- Destaque de termos nos resultados
+- Navegacao por teclado (WCAG 2.1 AA)
+
+### Categorias de Filtro
+
+| Categoria | Descricao |
+|-----------|-----------|
+| Dosagem | Posologia e doses por peso |
+| Contraindicacoes | Situacoes de risco |
+| Efeitos | Reacoes adversas |
+| Interacoes | Medicamentos incompativeis |
+| Populacoes | Gestante, pediatrico, etc |
+| Medicamentos | rifampicina, clofazimina, dapsona |
+
+### Variantes
+
+| Variante | Local | Recursos |
+|----------|-------|----------|
+| header | Navegacao global | Compacta, sem chips, max 5 sugestoes |
+| chat | Interface de chat | Apenas sugestoes, contexto persona |
+| page | /search | Completa, chips, 20 resultados |
+
+Para mais detalhes: [Sistema de Busca PCDT](Sistema-de-Busca-PCDT)
 
 ## Chat Conversacional
 
@@ -118,6 +151,7 @@ Usuario → Seleciona Persona → Envia Mensagem
 
 ## Subpaginas
 
+- [Busca PCDT](Sistema-de-Busca-PCDT)
 - [Chat Interface](Funcionalidades-Chat)
 - [Modulos Educacionais](Funcionalidades-Modulos)
 - [Gamificacao](Funcionalidades-Gamificacao)
