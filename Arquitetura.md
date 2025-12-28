@@ -12,10 +12,16 @@
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐          │
 │  │    Chat     │  │  Educacional│  │ Gamificacao │          │
 │  └─────────────┘  └─────────────┘  └─────────────┘          │
+│  ┌─────────────────────────────────────────────────┐        │
+│  │              Analytics Layer                     │        │
+│  │  GA4 + Clarity + CIS (28 metodos)               │        │
+│  └─────────────────────────────────────────────────┘        │
 │                    Cloud Run                                 │
-└─────────────────────────┬───────────────────────────────────┘
-                          │ REST API
-┌─────────────────────────▼───────────────────────────────────┐
+└───────────┬─────────────────┬───────────────────────────────┘
+            │                 │
+            │ REST API        │ Analytics Events
+            │                 │
+┌───────────▼─────────────────│───────────────────────────────┐
 │                  BACKEND (Flask 3.1)                         │
 │  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐     │
 │  │ Medical  │  │  User    │  │Analytics │  │ Infra    │     │
@@ -28,6 +34,14 @@
 │   OpenRouter  │ │   Supabase    │ │  GCP Storage  │
 │  (AI Models)  │ │  (pgvector)   │ │   (Assets)    │
 └───────────────┘ └───────────────┘ └───────────────┘
+
+        ┌─────────────────────────────────────────┐
+        │         EXTERNAL ANALYTICS              │
+        │  ┌─────────────┐  ┌─────────────┐       │
+        │  │    GA4      │  │  Clarity    │       │
+        │  │  (events)   │  │ (heatmaps)  │       │
+        │  └─────────────┘  └─────────────┘       │
+        └─────────────────────────────────────────┘
 ```
 
 ## Stack Tecnologica
@@ -62,6 +76,15 @@
 | OpenAI Embeddings | Vetorizacao |
 | ChromaDB | Vector store dev |
 
+### Analytics
+
+| Tecnologia | Uso |
+|------------|-----|
+| Google Analytics 4 | Eventos e metricas |
+| Microsoft Clarity | Heatmaps e sessoes |
+| CIS (interno) | Feedback e A/B testing |
+| Unified Analytics | Ponte entre sistemas |
+
 ### Infraestrutura
 
 | Servico | Uso |
@@ -76,3 +99,4 @@
 - [Frontend](Arquitetura-Frontend)
 - [Backend](Arquitetura-Backend)
 - [Infraestrutura Cloud](Arquitetura-Cloud)
+- [Analytics e Observabilidade](Analytics-e-Observabilidade)

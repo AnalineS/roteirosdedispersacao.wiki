@@ -7,10 +7,16 @@ apps/frontend-nextjs/
 ├── src/
 │   ├── app/                    # App Router (rotas)
 │   ├── components/             # Componentes React
+│   │   ├── analytics/          # Componentes de analytics
+│   │   ├── chat/               # Interface de chat
+│   │   ├── educational/        # Modulos educacionais
+│   │   ├── navigation/         # Navegacao
+│   │   └── personas/           # Seletores de persona
 │   ├── hooks/                  # Custom hooks
 │   ├── services/               # Integracao API
 │   ├── contexts/               # Context providers
 │   ├── lib/                    # Bibliotecas utilitarias
+│   │   └── analytics/          # Configuracoes GA4
 │   ├── types/                  # TypeScript types
 │   ├── utils/                  # Funcoes utilitarias
 │   └── constants/              # Constantes
@@ -30,6 +36,7 @@ apps/frontend-nextjs/
 | `/login` | Autenticacao |
 | `/cadastro` | Registro |
 | `/profile` | Perfil do usuario |
+| `/progress` | Progresso do usuario |
 
 ### Conteudo Educacional
 
@@ -37,13 +44,25 @@ apps/frontend-nextjs/
 |------|-----------|
 | `/cronograma` | Cronograma de dispensacao |
 | `/glossario` | Glossario medico |
-| `/metodologia` | Metodologia de ensino |
-| `/referencias` | Referencias academicas |
-| `/sobre` | Sobre a plataforma |
-| `/sobre-a-tese` | Sobre a pesquisa |
+| `/sobre` | Sobre a plataforma (inclui metodologia, referencias, tese) |
+| `/equipe` | Equipe do projeto |
 | `/vida-com-hanseniase` | Conteudo educativo |
 | `/modules` | Modulos de aprendizado |
 | `/simulador` | Simulador de medicamentos |
+| `/timeline` | Timeline de tratamento |
+| `/downloads` | Downloads de recursos |
+| `/resources` | Recursos educacionais |
+| `/resources/calculator` | Calculadora de doses |
+| `/resources/checklist` | Checklist de dispensacao |
+
+### Redirecionamentos (Issue #13)
+
+| Rota Antiga | Destino |
+|-------------|---------|
+| `/metodologia` | `/sobre#metodologia` |
+| `/metodologia/detalhada` | `/sobre#metodologia` |
+| `/referencias` | `/sobre#referencias` |
+| `/sobre-a-tese` | `/sobre#tese` |
 
 ### Gamificacao
 
@@ -51,6 +70,7 @@ apps/frontend-nextjs/
 |------|-----------|
 | `/certificacao` | Certificados |
 | `/gamification-demo` | Demo de gamificacao |
+| `/progressive-disclosure-demo` | Demo de UX progressivo |
 
 ### Compliance
 
@@ -67,6 +87,8 @@ apps/frontend-nextjs/
 | Rota | Descricao |
 |------|-----------|
 | `/admin` | Painel admin |
+| `/admin/analytics` | Dashboard de analytics |
+| `/admin/analytics/master` | Master dashboard |
 | `/search` | Busca global |
 | `/notifications` | Notificacoes |
 
@@ -91,7 +113,8 @@ components/
 │   ├── ChatInterface.tsx
 │   ├── MessageList.tsx
 │   ├── MessageInput.tsx
-│   └── PersonaAvatar.tsx
+│   ├── PersonaAvatar.tsx
+│   └── RoutingIndicator.tsx
 ```
 
 ### Personas
@@ -112,6 +135,24 @@ components/
 │   ├── LearningModule.tsx
 │   ├── ProgressTracker.tsx
 │   └── QuizComponent.tsx
+```
+
+### Analytics
+
+```
+components/
+├── analytics/
+│   ├── AnalyticsProvider.tsx
+│   ├── ClientAnalytics.tsx
+│   ├── CognitiveLoadAuditor.tsx
+│   ├── EnhancedCoreWebVitals.tsx
+│   ├── GlobalTrackingProvider.tsx
+│   ├── GoogleAnalyticsSetup.tsx
+│   ├── MasterDashboard.tsx
+│   ├── MicrosoftClarity.tsx
+│   ├── MobileUXAuditor.tsx
+│   ├── UXAnalyticsProvider.tsx
+│   └── WebVitalsDashboard.tsx
 ```
 
 ## Gerenciamento de Estado
@@ -135,8 +176,13 @@ const PersonaContext = createContext<PersonaContextType>({
 | `usePersonaFromURL` | Persistencia na URL |
 | `useChat` | Logica do chat |
 | `useAuth` | Autenticacao |
+| `useAnalytics` | Tracking de eventos |
+| `useUnifiedAnalytics` | Analytics unificado |
+| `useGoogleAnalyticsTracking` | GA4 tracking |
 
-## Integracao com Backend
+## Services
+
+### API
 
 ```typescript
 // services/api.ts
@@ -150,3 +196,35 @@ export const chatService = {
     })
 };
 ```
+
+### Analytics
+
+```typescript
+// services/unifiedAnalytics.ts
+import { UnifiedAnalytics } from '@/services/unifiedAnalytics';
+
+UnifiedAnalytics.trackEvent({
+  name: 'user_action',
+  category: 'navigation',
+  properties: { page: '/chat' }
+});
+```
+
+## Utils
+
+### Continuous Improvement System
+
+```typescript
+// utils/continuousImprovementSystem.ts
+import ContinuousImprovementSystem from '@/utils/continuousImprovementSystem';
+
+const cis = new ContinuousImprovementSystem();
+cis.collectFeedback(feedbackData);
+const summary = cis.getFeedbackSummary();
+```
+
+## Links
+
+- [Analytics e Observabilidade](Analytics-e-Observabilidade)
+- [Arquitetura Backend](Arquitetura-Backend)
+- [Arquitetura Cloud](Arquitetura-Cloud)

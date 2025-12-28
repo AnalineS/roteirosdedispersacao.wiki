@@ -28,7 +28,10 @@
 - [[Funcionalidades Gamificacao]]
 - [[Sistema de Busca PCDT]]
 
-**Padronizacao** (Issue #12)
+**Analytics**
+- [[Analytics e Observabilidade]]
+
+**Padronizacao**
 - [[Padroes de Escrita e Tom]]
 - [[Acessibilidade de Componentes]]
 - [[UX Inclusivo]]

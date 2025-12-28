@@ -5,12 +5,12 @@
 A plataforma oferece multiplas funcionalidades educacionais integradas.
 
 ```
-┌───────────────────────────────────────────────────────────────────────┐
-│                         FUNCIONALIDADES                                │
-├───────────┬───────────┬───────────┬───────────┬───────────────────────┤
-│   Busca   │   Chat    │ Educacional│ Gamificacao│    Simulador        │
-│   PCDT    │  IA Dual  │   Modulos  │   Pontos   │  Medicamentos       │
-└───────────┴───────────┴───────────┴───────────┴───────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│                              FUNCIONALIDADES                                   │
+├───────────┬───────────┬───────────┬───────────┬───────────┬──────────────────┤
+│   Busca   │   Chat    │ Educacional│ Gamificacao│ Simulador │    Feedback     │
+│   PCDT    │  IA Dual  │   Modulos  │   Pontos   │Medicamentos│      CIS       │
+└───────────┴───────────┴───────────┴───────────┴───────────┴──────────────────┘
 ```
 
 ## Busca PCDT
@@ -20,7 +20,7 @@ Sistema de busca inteligente baseado na taxonomia clinica (PCDT).
 ### Recursos
 
 - Auto-sugestoes ao digitar (300ms debounce)
-- Matching de sinonimos (rifampicina → rifampin, RIF)
+- Matching de sinonimos (rifampicina -> rifampin, RIF)
 - Filtros por categoria medica (chips)
 - Destaque de termos nos resultados
 - Navegacao por teclado (WCAG 2.1 AA)
@@ -57,19 +57,22 @@ Interface de conversa com dois assistentes de IA.
 - Respostas baseadas em RAG
 - Validacao de qualidade
 - Suporte a multiplas sessoes
+- Coleta de feedback integrada
 
 ### Fluxo
 
 ```
-Usuario → Seleciona Persona → Envia Mensagem
-                                    ↓
+Usuario -> Seleciona Persona -> Envia Mensagem
+                                    |
                             RAG Retrieval
-                                    ↓
+                                    |
                             LLM Generation
-                                    ↓
+                                    |
                             Validacao
-                                    ↓
+                                    |
                             Resposta
+                                    |
+                            Feedback (CIS)
 ```
 
 ## Modulos Educacionais
@@ -135,19 +138,51 @@ Usuario → Seleciona Persona → Envia Mensagem
 ### Interface
 
 ```
-┌─────────────────────────────────────┐
-│  SIMULADOR DE DOSES                 │
-├─────────────────────────────────────┤
-│  Classificacao: [PB] [MB]           │
-│  Peso: [____] kg                    │
-│  Idade: [____] anos                 │
-├─────────────────────────────────────┤
-│  RESULTADO:                         │
-│  Rifampicina: 600mg mensal          │
-│  Dapsona: 100mg diaria              │
-│  Clofazimina: 300mg + 50mg          │
-└─────────────────────────────────────┘
++-------------------------------------+
+|  SIMULADOR DE DOSES                 |
++-------------------------------------+
+|  Classificacao: [PB] [MB]           |
+|  Peso: [____] kg                    |
+|  Idade: [____] anos                 |
++-------------------------------------+
+|  RESULTADO:                         |
+|  Rifampicina: 600mg mensal          |
+|  Dapsona: 100mg diaria              |
+|  Clofazimina: 300mg + 50mg          |
++-------------------------------------+
 ```
+
+## Sistema de Feedback (CIS)
+
+Sistema interno de melhoria continua com 28 metodos.
+
+### Tipos de Feedback
+
+| Tipo | Descricao |
+|------|-----------|
+| Usability Rating | Facilidade, navegacao, design |
+| Content Quality | Precisao, relevancia, clareza |
+| Learning Effectiveness | Engajamento, retencao |
+| Technical Issues | Bugs, performance |
+| Suggestions | Melhorias propostas |
+
+### Recursos
+
+- Coleta automatica de dados comportamentais
+- Analise de sentimento (PT-BR)
+- Identificacao de temas
+- Segmentacao por device/userType/persona
+- Analise de tendencias
+- A/B Testing framework
+
+### Dashboards
+
+| Rota | Descricao |
+|------|-----------|
+| `/admin/analytics` | Dashboard basico |
+| `/admin/analytics/master` | Master dashboard |
+
+Para mais detalhes: [Analytics e Observabilidade](Analytics-e-Observabilidade)
 
 ## Subpaginas
 
@@ -156,3 +191,4 @@ Usuario → Seleciona Persona → Envia Mensagem
 - [Modulos Educacionais](Funcionalidades-Modulos)
 - [Gamificacao](Funcionalidades-Gamificacao)
 - [Simulador](Funcionalidades-Simulador)
+- [Analytics](Analytics-e-Observabilidade)
