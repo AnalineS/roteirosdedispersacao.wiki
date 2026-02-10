@@ -40,6 +40,7 @@ A plataforma utiliza 15 categorias de testes automatizados.
 | 10 | Clinical QA | Jest | tests/clinicalCasesQA.test.ts |
 | 11 | Dose Calculator | Jest | tests/doseCalculatorQA.test.ts |
 | 12 | Interactive | Jest | tests/interactiveComponentsQA.test.ts |
+| 13 | Security/CSP | Jest | src/lib/csp/__tests__/, src/__tests__/middleware-csp.test.ts |
 
 ### Backend (Flask)
 
@@ -63,6 +64,10 @@ npm run test:integration
 npm run test:e2e
 npm run test:a11y
 npm run test:performance
+npm run test:security
+
+# Validacao CSP (CI/CD)
+npm run validate:csp
 
 # Coverage
 npm run test:coverage
@@ -282,6 +287,13 @@ jobs:
 - Lint (ESLint)
 - Type check (TypeScript)
 - Unit tests afetados
+
+### Pre-deploy (Frontend)
+
+- Validacao CSP (`npm run validate:csp`)
+- Testes de seguranca (`npm run test:security`)
+- Ambos executam antes do build Docker no pipeline CI/CD
+- Detalhes em [[Arquitetura CSP]] e [[Deploy e CI CD]]
 
 ### Pre-merge
 

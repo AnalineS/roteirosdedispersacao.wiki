@@ -16,7 +16,8 @@ apps/frontend-nextjs/
 │   ├── services/               # Integracao API
 │   ├── contexts/               # Context providers
 │   ├── lib/                    # Bibliotecas utilitarias
-│   │   └── analytics/          # Configuracoes GA4
+│   │   ├── analytics/          # Configuracoes GA4
+│   │   └── csp/                # Modulo CSP centralizado
 │   ├── types/                  # TypeScript types
 │   ├── utils/                  # Funcoes utilitarias
 │   └── constants/              # Constantes
@@ -223,8 +224,21 @@ cis.collectFeedback(feedbackData);
 const summary = cis.getFeedbackSummary();
 ```
 
+## Middleware e Seguranca
+
+O `middleware.ts` (Edge Runtime) roda em todas as rotas de pagina e e responsavel por:
+
+- Aplicar o CSP centralizado via `src/lib/csp/cspConfig.ts` (ver [[Arquitetura CSP]])
+- Normalizar parametros de persona nas URLs (`/chat?persona=...`)
+- Redirecionar selecoes de persona da home para `/chat`
+- Definir headers de seguranca por ambiente (dev/staging/producao)
+- Headers `Reporting-Endpoints` para reporte de violacoes CSP
+
+Assets estaticos (`_next/static/`, `_next/image/`) nao passam pelo middleware. Headers de seguranca nao-CSP para esses assets sao definidos em `next.config.js`.
+
 ## Links
 
-- [Analytics e Observabilidade](Analytics-e-Observabilidade)
-- [Arquitetura Backend](Arquitetura-Backend)
-- [Arquitetura Cloud](Arquitetura-Cloud)
+- [[Arquitetura CSP]]
+- [[Analytics e Observabilidade]]
+- [[Arquitetura Backend]]
+- [[Arquitetura Cloud]]

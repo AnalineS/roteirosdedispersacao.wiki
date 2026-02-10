@@ -189,21 +189,34 @@ def configure_cors(app):
 
 ## Headers de Seguranca
 
+### Frontend (Next.js)
+
+O CSP do frontend e gerenciado por um modulo centralizado em `src/lib/csp/cspConfig.ts`, aplicado pelo `middleware.ts` a cada request. Detalhes completos em [[Arquitetura CSP]].
+
+Diretivas principais em producao:
+
+| Diretiva | Valor |
+|----------|-------|
+| `default-src` | `'self'` |
+| `script-src` | `'self' 'unsafe-inline'` + dominios GA e Clarity |
+| `style-src` | `'self' 'unsafe-inline'` + fonts.googleapis.com |
+| `font-src` | `'self' data:` + Google Fonts |
+| `connect-src` | `'self'` + API + `*.roteirosdispensacao.com.br` + GA + Clarity |
+| `frame-src` | `'none'` |
+| `object-src` | `'none'` |
+| `frame-ancestors` | `'none'` |
+
+Outros headers (X-Content-Type-Options, X-Frame-Options, HSTS, Referrer-Policy, Permissions-Policy) sao definidos tanto no middleware quanto em `next.config.js` (para assets estaticos).
+
+Violacoes CSP sao reportadas para `/api/csp-report` e registradas no Cloud Logging.
+
+### Backend (Flask)
+
 ```python
 # core/security/security_framework.py
 
 @app.after_request
 def add_security_headers(response):
-    # Content Security Policy
-    response.headers['Content-Security-Policy'] = (
-        "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; "
-        "style-src 'self' 'unsafe-inline'; "
-        "img-src 'self' data: https:; "
-        "connect-src 'self' https://api.openrouter.ai;"
-    )
-
-    # Outros headers
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'DENY'
     response.headers['X-XSS-Protection'] = '1; mode=block'

@@ -286,6 +286,42 @@ logger.info("Request processed", extra={
 })
 ```
 
+## Gate de Seguranca CSP
+
+O pipeline de deploy do frontend inclui validacoes de seguranca CSP antes do build Docker:
+
+```yaml
+# Etapas adicionadas ao deploy-frontend em deploy.yml
+
+- name: Setup Node.js
+  uses: actions/setup-node@v4
+  with:
+    node-version: '20'
+
+- name: Install dependencies
+  working-directory: apps/frontend-nextjs
+  run: npm ci
+
+- name: CSP validation
+  working-directory: apps/frontend-nextjs
+  run: npm run validate:csp
+
+- name: Security tests
+  working-directory: apps/frontend-nextjs
+  run: npm run test:security
+```
+
+### O que cada etapa valida
+
+| Etapa | Comando | Validacoes |
+|-------|---------|------------|
+| CSP validation | `npm run validate:csp` | Diretivas obrigatorias presentes, sem wildcards perigosos, dominios externos permitidos, `upgrade-insecure-requests` em producao |
+| Security tests | `npm run test:security` | Testes unitarios do modulo CSP, testes de integracao do middleware, testes do endpoint de reporte |
+
+Se qualquer validacao falhar, o build Docker nao executa e o deploy e bloqueado.
+
+Detalhes completos da arquitetura CSP em [[Arquitetura CSP]].
+
 ## Rollback
 
 ### Automatico
