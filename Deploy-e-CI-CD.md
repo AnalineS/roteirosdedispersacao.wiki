@@ -231,21 +231,58 @@ gcloud run deploy backend \
 
 | Ambiente | Branch | URL |
 |----------|--------|-----|
-| Development | develop | localhost |
-| Staging | staging | staging.roteirosdedispensacao.com |
-| Production | main | roteirosdedispensacao.com |
+| Development | local | localhost |
+| Staging | hml | hml.roteirosdispensacao.com.br |
+| Production | main | roteirosdispensacao.com.br |
 
-### Secrets
+### Centralizacao em GitHub Settings
 
-```bash
-# GitHub Secrets necessarios
-GCP_PROJECT_ID
-GCP_SA_KEY
-SUPABASE_URL
-SUPABASE_KEY
-OPENROUTER_API_KEY
-SNYK_TOKEN
-```
+Toda configuracao do deploy esta centralizada no GitHub (Settings > Secrets and variables > Actions). Zero valores hardcoded no `deploy.yml`.
+
+#### Secrets (valores sensiveis)
+
+| Secret | Uso |
+|--------|-----|
+| `GCP_SA_KEY` | Service account JSON para autenticacao GCP |
+| `OPENROUTER_API_KEY` | Chave API do OpenRouter (modelos LLM) |
+| `JWT_SECRET_KEY` | Chave secreta JWT (definida como SECRET_KEY no Cloud Run) |
+| `GCS_BUCKET_NAME` | Nome do bucket Google Cloud Storage |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Client ID OAuth Google (build arg frontend) |
+
+#### Variables (configuracao nao-sensivel)
+
+| Variavel | Valor | Uso |
+|----------|-------|-----|
+| `GCP_PROJECT_ID` | `red-truck-468923-s4` | Projeto GCP |
+| `GCP_REGION` | `us-central1` | Regiao Cloud Run |
+| `NODE_VERSION` | `20` | Versao Node.js no CI |
+| `PRODUCTION_FRONTEND_SERVICE` | `roteiro-dispensacao-frontend` | Nome do servico Cloud Run frontend prod |
+| `PRODUCTION_BACKEND_SERVICE` | `roteiro-dispensacao-api` | Nome do servico Cloud Run backend prod |
+| `HML_FRONTEND_SERVICE` | `hml-frontend` | Nome do servico Cloud Run frontend hml |
+| `HML_BACKEND_SERVICE` | `hml-api` | Nome do servico Cloud Run backend hml |
+| `NEXT_PUBLIC_API_URL_PRODUCTION` | `https://api.roteirosdispensacao.com.br` | URL da API producao |
+| `NEXT_PUBLIC_API_URL_STAGING` | `https://hml-api.roteirosdispensacao.com.br` | URL da API staging |
+| `NEXT_PUBLIC_PRODUCTION_DOMAIN` | `roteirosdispensacao.com.br` | Dominio producao |
+| `NEXT_PUBLIC_STAGING_DOMAIN` | `hml.roteirosdispensacao.com.br` | Dominio staging |
+| `NEXT_PUBLIC_BASE_URL_PRODUCTION` | `https://roteirosdispensacao.com.br` | URL base producao |
+| `NEXT_PUBLIC_BASE_URL_STAGING` | `https://hml.roteirosdispensacao.com.br` | URL base staging |
+| `RAG_ENABLED` | `false` | Habilitar sistema RAG no backend |
+| `EMBEDDINGS_ENABLED` | `false` | Habilitar embeddings no backend |
+| `FRONTEND_PORT` | `3000` | Porta Cloud Run frontend |
+| `FRONTEND_MEMORY` | `512Mi` | Memoria Cloud Run frontend |
+| `FRONTEND_CPU` | `1` | CPUs Cloud Run frontend |
+| `FRONTEND_MAX_INSTANCES` | `10` | Max instancias frontend |
+| `BACKEND_PORT` | `8080` | Porta Cloud Run backend |
+| `BACKEND_MEMORY` | `1Gi` | Memoria Cloud Run backend |
+| `BACKEND_CPU` | `1` | CPUs Cloud Run backend |
+| `BACKEND_MAX_INSTANCES` | `10` | Max instancias backend |
+| `BACKEND_TIMEOUT` | `300` | Timeout request backend (segundos) |
+
+### Como alterar configuracao
+
+1. Acessar GitHub > Settings > Secrets and variables > Actions
+2. Alterar variavel/secret desejado
+3. Re-executar workflow: Actions > Deploy to Cloud Run > Run workflow
 
 ## Monitoramento
 
@@ -296,7 +333,7 @@ O pipeline de deploy do frontend inclui validacoes de seguranca CSP antes do bui
 - name: Setup Node.js
   uses: actions/setup-node@v4
   with:
-    node-version: '20'
+    node-version: '${{ vars.NODE_VERSION }}'
 
 - name: Install dependencies
   working-directory: apps/frontend-nextjs
