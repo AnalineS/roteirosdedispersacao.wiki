@@ -5,7 +5,8 @@
 ```
 apps/backend/
 ├── main.py                     # Entry point (15 blueprints registrados)
-├── config/                     # Configuracoes
+├── app_config.py               # Configuracao centralizada (com validacao SECRET_KEY)
+├── config/                     # Configuracoes de personas
 │   ├── dr_gasnelio_technical_prompt.py
 │   ├── ga_empathetic_prompt.py
 │   └── environment_config.py
@@ -14,16 +15,21 @@ apps/backend/
 │   ├── security/               # Seguranca
 │   ├── cloud/                  # Integracao GCP
 │   ├── rag/                    # Sistema RAG
+│   ├── validation/             # Scope detection, sanitization
+│   ├── alerts/                 # Sistema de notificacao
+│   ├── app_factory/            # Flask app factory (error handlers padronizados)
 │   └── personas/               # Gerenciamento personas
 ├── services/                   # Servicos de negocio
 │   ├── ai/                     # Implementacao IA
+│   ├── email/                  # Servico de email (ABC-based providers)
 │   ├── rag/                    # RAG services
 │   ├── auth/                   # JWT auth manager
-│   ├── validation/             # Validacao medica (NOVO)
+│   ├── validation/             # Validacao medica
 │   ├── integrations/           # Multimodal processor
-│   ├── email/                  # Templates de email (NOVO)
-│   ├── storage/                # Feedback repository (NOVO)
+│   ├── storage/                # Feedback repository
 │   └── security/               # Rate limiter
+├── utils/                      # Utilitarios
+│   └── api_errors.py           # Helper de erros padronizados (request_id, error_code)
 ├── blueprints/                 # 15 rotas modularizadas
 └── tests/                      # Testes
 ```
@@ -34,11 +40,12 @@ apps/backend/
 
 ```python
 # blueprints/medical_core_blueprint.py
-POST /api/v1/chat               # Conversacao com IA (+ upload de arquivos)
+POST /api/v1/chat               # Conversacao com IA (+ upload, aceita message/question)
 GET  /api/v1/health              # Health check
 GET  /api/v1/health/live         # Liveness probe
 GET  /api/v1/health/ready        # Readiness probe
 POST /api/v1/validate/medical    # Validacao medica real
+POST /api/v1/scope               # Verificacao de escopo (hanseniase/PQT)
 GET  /api/v1/diagnostics/embeddings  # Diagnostico de embeddings
 ```
 
@@ -64,7 +71,7 @@ POST /api/v1/auth/google/initiate  # OAuth Google
 GET  /api/v1/auth/google/callback  # Callback Google
 ```
 
-### 4. Gamification (NOVO - 2026-02-12)
+### 4. Gamification
 
 ```python
 # blueprints/gamification_blueprint.py (1199 linhas)
@@ -85,8 +92,8 @@ POST /api/v1/gamification/achievements/unlock   # Desbloquear
 # blueprints/analytics_observability_blueprint.py
 GET  /api/v1/analytics                          # Dados de uso
 GET  /api/v1/analytics/admin/stats              # Stats admin
-GET  /api/v1/analytics/admin/recent-activity    # Atividade recente (NOVO)
-GET  /api/v1/analytics/admin/realtime-users     # Usuarios em tempo real (NOVO)
+GET  /api/v1/analytics/admin/recent-activity    # Atividade recente
+GET  /api/v1/analytics/admin/realtime-users     # Usuarios em tempo real
 ```
 
 ### 6. Feedback
@@ -128,6 +135,7 @@ POST /api/v1/email/send          # Envio de email
 # blueprints/monitoring_blueprint.py
 GET  /api/v1/monitoring/stats    # Metricas sistema
 GET  /api/v1/monitoring/health   # Health monitoring
+POST /api/v1/monitoring/client-error  # Erros do ErrorBoundary frontend
 ```
 
 ### 11. Observability
@@ -244,7 +252,7 @@ class MultimodalProcessor:
         pass
 ```
 
-### Medical Validator (NOVO)
+### Medical Validator
 
 ```python
 # services/validation/medical_validator.py
@@ -254,7 +262,7 @@ class MedicalResponseValidator:
         pass
 ```
 
-### Feedback Repository (NOVO)
+### Feedback Repository
 
 ```python
 # services/storage/feedback_repository.py
@@ -271,6 +279,16 @@ class JWTAuthManager:
     def generate_token(self, user_id, email, name): ...
     def verify_token(self, token): ...
     def generate_password_reset_token(self, email): ...
+```
+
+### API Error Helper
+
+```python
+# utils/api_errors.py
+def api_error(message, error_code, status_code, details=None):
+    # Retorna resposta padronizada com request_id e timestamp
+    pass
+# Shortcuts: bad_request(), unauthorized(), forbidden(), not_found(), server_error()
 ```
 
 ## Registro de Blueprints (main.py)

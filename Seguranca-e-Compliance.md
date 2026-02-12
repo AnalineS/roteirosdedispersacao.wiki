@@ -26,6 +26,41 @@ A plataforma implementa seguranca em multiplas camadas seguindo padroes enterpri
 └─────────────────────────────────────────────────────────────┘
 ```
 
+## Validacao de SECRET_KEY em Producao
+
+O backend valida a SECRET_KEY na inicializacao:
+
+| Regra | Detalhe |
+|-------|---------|
+| Comprimento minimo | >= 32 caracteres |
+| Sem prefixo dev | Chaves com prefixo `dev-` rejeitadas em producao |
+| Obrigatoria | Aplicacao recusa iniciar sem SECRET_KEY valida |
+
+```python
+# app_config.py - validate()
+if env == 'production':
+    if not secret_key or len(secret_key) < 32:
+        raise ValueError('SECRET_KEY must be >= 32 chars in production')
+    if secret_key.startswith('dev-'):
+        raise ValueError('Development SECRET_KEY not allowed in production')
+```
+
+## Formato Padrao de Erro da API
+
+Todas as respostas de erro incluem `request_id` para rastreamento:
+
+```json
+{
+  "error": "Mensagem legivel",
+  "error_code": "RESOURCE_NOT_FOUND",
+  "timestamp": "2025-01-15T10:30:00.000Z",
+  "request_id": "req_1705312200000",
+  "details": null
+}
+```
+
+Helper centralizado: `utils/api_errors.py`.
+
 ## Autenticacao JWT
 
 ### Configuracao

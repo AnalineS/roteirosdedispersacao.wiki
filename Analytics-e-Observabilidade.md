@@ -64,6 +64,25 @@ NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXXXX
 NEXT_PUBLIC_ANALYTICS_ENABLED=true
 ```
 
+#### Validacao de Measurement ID
+
+O GA4 so e ativado quando o measurement ID e valido:
+
+```typescript
+// lib/analytics/googleAnalyticsConfig.ts
+export const isGAEnabled = (): boolean => {
+  const config = getGAConfig();
+  return (
+    process.env.NODE_ENV === 'production' &&
+    !!config.measurementId &&
+    config.measurementId !== 'G-XXXXXXXXXX' &&
+    config.measurementId.startsWith('G-')
+  );
+};
+```
+
+Sem measurement ID configurado, todas as chamadas GA sao silenciosamente ignoradas.
+
 ### Microsoft Clarity
 
 | Arquivo | Descricao |
@@ -351,6 +370,18 @@ NEXT_PUBLIC_CLARITY_PROJECT_ID=urv7ggg2od
 NEXT_PUBLIC_PERFORMANCE_MONITORING=true
 NEXT_PUBLIC_DEBUG_MODE=false
 ```
+
+## Client Error Reporting
+
+O `ErrorBoundary` do frontend envia erros capturados em producao para o backend:
+
+```
+POST /api/v1/monitoring/client-error
+```
+
+Payload: `{ error, componentStack, url, userAgent, timestamp }`.
+
+Erros sao registrados no Cloud Logging para rastreamento e analise de issues em producao.
 
 ## Compliance
 

@@ -79,7 +79,7 @@ Usuario -> Seleciona Persona -> Envia Mensagem (+ Arquivo opcional)
                             Feedback (CIS)
 ```
 
-### Upload de Arquivos (Novo - 2026-02-12)
+### Upload de Arquivos
 
 | Propriedade | Valor |
 |-------------|-------|
@@ -93,6 +93,18 @@ Arquivo -> Validacao (tipo + tamanho) -> Base64 -> Backend OCR -> Texto extraido
 ```
 
 Para mais detalhes: [Chat Interface](Funcionalidades-Chat)
+
+## Notificacoes (Toast)
+
+A plataforma utiliza toast notifications para feedback ao usuario (sem `alert()` nativo):
+
+```typescript
+window.dispatchEvent(new CustomEvent('show-error-toast', {
+  detail: { message: 'Mensagem', severity: 'info' }
+}));
+```
+
+Severidades: `success`, `info`, `warning`, `error`.
 
 ## Modulos Educacionais
 
@@ -117,7 +129,7 @@ Para mais detalhes: [Chat Interface](Funcionalidades-Chat)
 
 ## Sistema de Gamificacao
 
-### Backend API (Novo - 2026-02-12)
+### Backend API
 
 9 endpoints em `/api/v1/gamification/*`, todos com JWT auth:
 
@@ -172,6 +184,9 @@ Para mais detalhes: [Gamificacao](Funcionalidades-Gamificacao)
 - Cronograma de tratamento
 - Alertas de interacoes
 - **Persistencia de session history** em localStorage (max 50 sessoes)
+- Export PDF real (jsPDF) com dados do calculo
+- Export PDF do timeline de tratamento PQT-U
+- Envio por email via backend
 
 ### Interface
 
@@ -188,9 +203,11 @@ Para mais detalhes: [Gamificacao](Funcionalidades-Gamificacao)
 |  Dapsona: 100mg diaria              |
 |  Clofazimina: 300mg + 50mg          |
 +-------------------------------------+
+|  [Download PDF] [Enviar Email]      |
++-------------------------------------+
 ```
 
-### Persistencia (Novo - 2026-02-12)
+### Persistencia
 
 | Propriedade | Valor |
 |-------------|-------|
@@ -198,6 +215,20 @@ Para mais detalhes: [Gamificacao](Funcionalidades-Gamificacao)
 | Key | `simulador_session_history` |
 | Limite | 50 sessoes mais recentes |
 | Dados | CaseSession[] com Date hydration |
+
+### Exports Reais (PDF/CSV)
+
+| Componente | Formato | Descricao |
+|------------|---------|-----------|
+| BasicCalculator | PDF | Resultado de dosagem com dados do paciente |
+| AdvancedCalculator | PDF | Calculo detalhado + email |
+| ExportOptions | PDF/Email | Opcoes de export com progresso |
+| InteractiveTimeline | PDF | Relatorio completo do tratamento PQT-U |
+| CertificateGenerator | PDF | Certificado de conclusao educacional |
+| MasterDashboard | CSV | Export de relatorio de analytics |
+| AdminAnalyticsDashboard | CSV/PDF | Export de metricas administrativas |
+
+Todos os exports usam `jsPDF` para geracao real de PDF. Nenhum arquivo .txt placeholder.
 
 ## Sistema de Certificacao
 
@@ -218,7 +249,7 @@ Para mais detalhes: [Gamificacao](Funcionalidades-Gamificacao)
 | Prazo | 90 dias |
 | Tentativas por caso | Max 3 |
 
-### Backend (Atualizado - 2026-02-12)
+### Backend
 
 `GET /api/v1/gamification/certification-progress` retorna:
 - Status: `not_started`, `in_progress`, `eligible`, `certified`
@@ -259,9 +290,9 @@ Sistema interno de melhoria continua com 28 metodos.
 
 Para mais detalhes: [Analytics e Observabilidade](Analytics-e-Observabilidade)
 
-## Validacao Medica (Atualizado - 2026-02-12)
+## Validacao Medica
 
-`POST /api/v1/validate/medical` agora usa `MedicalResponseValidator`:
+`POST /api/v1/validate/medical` usa `MedicalResponseValidator`:
 - Validacao baseada em regras (nao mais hardcoded)
 - Scores reais de precisao medica, qualidade de citacoes e seguranca
 - Avalia conteudo recebido contra criterios farmaceuticos
@@ -276,4 +307,3 @@ Para mais detalhes: [Analytics e Observabilidade](Analytics-e-Observabilidade)
 - [Certificacao](Funcionalidades-Certificacao)
 - [Analytics](Analytics-e-Observabilidade)
 - [Upload de Arquivos](Funcionalidades-Upload-Arquivos)
-- [Gamificacao Backend API](Funcionalidades-Gamificacao-API)

@@ -3,7 +3,8 @@
 ## Base URL
 
 ```
-Production: https://backend-xxxxx.run.app
+Production: https://api.roteirosdispensacao.com.br
+Staging: https://hml-api.roteirosdispensacao.com.br
 Development: http://localhost:8080
 ```
 
@@ -13,6 +14,42 @@ Development: http://localhost:8080
 # Header
 Authorization: Bearer <token>
 ```
+
+## Formato Padrao de Erro
+
+Todas as respostas de erro seguem este formato padronizado:
+
+```json
+{
+  "error": "Mensagem legivel",
+  "error_code": "RESOURCE_NOT_FOUND",
+  "timestamp": "2025-01-15T10:30:00.000Z",
+  "request_id": "req_1705312200000",
+  "details": null
+}
+```
+
+| Campo | Tipo | Descricao |
+|-------|------|-----------|
+| `error` | string | Mensagem de erro legivel |
+| `error_code` | string | Codigo maquina em UPPER_SNAKE_CASE |
+| `timestamp` | string | ISO-8601 |
+| `request_id` | string | ID unico para rastreamento |
+| `details` | object/null | Contexto adicional (opcional) |
+
+### Error Codes
+
+| error_code | HTTP | Descricao |
+|------------|------|-----------|
+| `BAD_REQUEST` | 400 | Requisicao invalida |
+| `UNAUTHORIZED` | 401 | Nao autorizado |
+| `FORBIDDEN` | 403 | Acesso proibido |
+| `RESOURCE_NOT_FOUND` | 404 | Recurso nao encontrado |
+| `METHOD_NOT_ALLOWED` | 405 | Metodo HTTP nao suportado |
+| `PAYLOAD_TOO_LARGE` | 413 | Payload excede limite |
+| `RATE_LIMIT_EXCEEDED` | 429 | Too Many Requests |
+| `INTERNAL_ERROR` | 500 | Erro interno |
+| `SERVICE_UNAVAILABLE` | 503 | Servico indisponivel |
 
 ## Endpoints
 
@@ -38,11 +75,18 @@ Envia mensagem para o assistente. Aceita anexo opcional com OCR.
 }
 ```
 
+Campos alternativos aceitos (backward-compatible):
+
+| Campo | Alternativa | Descricao |
+|-------|-------------|-----------|
+| `message` | `question` | Texto da pergunta |
+| `persona` | `personality_id` | ID da persona |
+
 **Response**
 
 ```json
 {
-  "response": "De acordo com o PCDT...",
+  "answer": "De acordo com o PCDT...",
   "persona": "dr_gasnelio",
   "confidence": 0.92,
   "rag_used": true,
@@ -62,13 +106,34 @@ Envia mensagem para o assistente. Aceita anexo opcional com OCR.
 | base64Data | string | Conteudo em base64 (max ~5MB encoded) |
 | sizeBytes | number | Tamanho em bytes |
 
-**Erros**
+---
 
-| Codigo | Descricao |
-|--------|-----------|
-| 400 | Mensagem ausente ou persona invalida |
-| 429 | Rate limit excedido |
-| 500 | Erro interno |
+### Scope
+
+#### POST /api/v1/scope
+
+Verifica se uma pergunta esta dentro do escopo da plataforma (hanseniase/PQT).
+
+**Request**
+
+```json
+{
+  "question": "Qual a dose de rifampicina para MB?"
+}
+```
+
+**Response**
+
+```json
+{
+  "scope": "medical",
+  "confidence": 0.95,
+  "is_medical": true,
+  "is_in_scope": true,
+  "category": "dosagem",
+  "details": { "topic": "PQT-MB" }
+}
+```
 
 ---
 
@@ -121,7 +186,7 @@ Status do sistema. Use `?detailed=true` para informacoes detalhadas de RAG.
   "validation_system": "active",
   "rag": "CONNECTED",
   "timestamp": "2026-02-12T10:00:00Z",
-  "version": "1.0.0"
+  "version": "3.1.0"
 }
 ```
 
@@ -160,6 +225,35 @@ Valida qualidade de resposta medica usando regras.
   "validated": true,
   "warnings": [],
   "timestamp": "2026-02-12T10:00:00Z"
+}
+```
+
+---
+
+### Monitoring
+
+#### POST /api/v1/monitoring/client-error
+
+Recebe erros capturados pelo ErrorBoundary do frontend.
+
+**Request**
+
+```json
+{
+  "error": "TypeError: Cannot read property...",
+  "componentStack": "at ChatInput...",
+  "url": "/chat",
+  "userAgent": "Mozilla/5.0...",
+  "timestamp": "2025-01-15T10:30:00Z"
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "received",
+  "error_id": "cerr_1705312200000"
 }
 ```
 
@@ -249,7 +343,7 @@ Encerrar sessao.
 
 ---
 
-### Gamification (Novo - 2026-02-12)
+### Gamification
 
 Todos os endpoints requerem `Authorization: Bearer <token>`.
 
@@ -276,58 +370,13 @@ Progresso do usuario.
 
 Achievements do usuario.
 
-**Response**
-
-```json
-{
-  "unlocked": [
-    { "id": "first_step", "name": "Primeiro Passo", "unlocked_at": "..." }
-  ],
-  "available": [
-    { "id": "expert", "name": "Expert", "progress": 0.57 }
-  ]
-}
-```
-
 #### GET /api/v1/gamification/leaderboard
 
 Top usuarios. Query: `?limit=10` (max 50).
 
-**Response**
-
-```json
-{
-  "leaderboard": [
-    { "rank": 1, "user_id": "...", "user_name": "Maria", "total_xp": 1500, "level": 5 }
-  ],
-  "total_users": 42
-}
-```
-
 #### POST /api/v1/gamification/quiz
 
 Submeter resposta de quiz.
-
-**Request**
-
-```json
-{
-  "quiz_id": "quiz_001",
-  "question_id": "q_003",
-  "answer": "B",
-  "time_spent": 45
-}
-```
-
-**Response**
-
-```json
-{
-  "correct": true,
-  "xp_earned": 10,
-  "total_xp": 460
-}
-```
 
 #### GET /api/v1/gamification/notifications
 
@@ -337,44 +386,9 @@ Notificacoes de gamificacao do usuario autenticado.
 
 Sincronizar progresso local com backend.
 
-**Request**
-
-```json
-{
-  "local_progress": {
-    "total_xp": 450,
-    "completed_cases": ["caso_001"],
-    "unlocked_achievements": ["first_step"]
-  }
-}
-```
-
 #### GET /api/v1/gamification/certification-progress
 
-Progresso para certificacao (tipo alinhado com frontend `CertificationProgress`).
-
-**Response**
-
-```json
-{
-  "userId": "abc123",
-  "userName": "Maria",
-  "casesCompleted": [
-    {
-      "caseId": "caso_001",
-      "caseTitle": "Caso Pediatrico",
-      "category": "pediatrico",
-      "score": 85,
-      "percentage": 85
-    }
-  ],
-  "averageScore": 85,
-  "certificationStatus": "in_progress",
-  "strengthAreas": ["pediatrico"],
-  "improvementAreas": ["adulto"],
-  "recommendedCases": ["caso_003"]
-}
-```
+Progresso para certificacao.
 
 #### POST /api/v1/gamification/progress
 
@@ -394,37 +408,13 @@ Requerem JWT + email em ADMIN_EMAILS.
 
 Estatisticas gerais do sistema.
 
-#### GET /api/v1/analytics/admin/recent-activity (Novo)
+#### GET /api/v1/analytics/admin/recent-activity
 
 Atividade recente dos usuarios.
 
-**Response**
-
-```json
-{
-  "recent_activity": [
-    {
-      "user_id": "abc123",
-      "user_name": "Maria",
-      "action": "Completou caso clinico",
-      "timestamp": "2026-02-12T10:30:00Z"
-    }
-  ]
-}
-```
-
-#### GET /api/v1/analytics/admin/realtime-users (Novo)
+#### GET /api/v1/analytics/admin/realtime-users
 
 Usuarios ativos em tempo real.
-
-**Response**
-
-```json
-{
-  "active_users": 12,
-  "window_minutes": 5
-}
-```
 
 ---
 
@@ -437,19 +427,6 @@ Usuarios ativos em tempo real.
 | /api/v1/gamification/* | 60/min |
 | /api/v1/analytics/admin/* | 30/min |
 | /api/v1/* | 100/min |
-
-## Codigos de Erro
-
-| Codigo | Significado |
-|--------|-------------|
-| 200 | Sucesso |
-| 201 | Criado |
-| 400 | Bad Request |
-| 401 | Nao autorizado |
-| 403 | Proibido |
-| 404 | Nao encontrado |
-| 429 | Too Many Requests |
-| 500 | Erro interno |
 
 ## Headers
 

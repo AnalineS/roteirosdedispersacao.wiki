@@ -108,7 +108,7 @@ function calculateDose(weight: number, age: number): DoseResult {
   // ...
 }
 
-// Evitar 'any'
+// Evitar 'any' - usar tipos especificos
 // Ruim: const data: any = response.json()
 // Bom:  const data: ChatResponse = await response.json()
 
@@ -118,6 +118,38 @@ interface PersonaInfo {
   name: string;
   description: string;
 }
+```
+
+#### Regras de Type Safety
+
+| Regra | Exemplo |
+|-------|---------|
+| Sem `any` em codigo de producao | Usar `unknown` + type guards |
+| Event handlers tipados | `React.MouseEvent<HTMLButtonElement>` |
+| API responses tipadas | Interfaces de `@/types/api` |
+| Generic constraints | `<T extends Record<string, unknown>>` |
+
+#### Logger (substituir console.log)
+
+Usar `@/utils/logger` ao inves de `console.*` direto:
+
+```typescript
+import { logger } from '@/utils/logger';
+
+logger.log('Mensagem');    // Silencioso em producao
+logger.warn('Aviso');      // Silencioso em producao
+logger.error('Erro');      // Sempre visivel
+logger.debug('Debug');     // Apenas desenvolvimento
+```
+
+#### Toast Notifications (substituir alert())
+
+Usar toast events ao inves de `alert()` nativo:
+
+```typescript
+window.dispatchEvent(new CustomEvent('show-error-toast', {
+  detail: { message: 'Operacao realizada', severity: 'success' }
+}));
 ```
 
 ### Python
@@ -229,8 +261,9 @@ gh pr create --base develop
 ### Frontend
 
 ```typescript
-// Console
-console.log('Debug:', variable);
+// Usar logger condicional (silencioso em producao)
+import { logger } from '@/utils/logger';
+logger.debug('Debug:', variable);
 
 // React DevTools
 // Instalar extensao no browser

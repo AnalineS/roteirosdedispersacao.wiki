@@ -7,100 +7,70 @@
 │                    CI/CD PIPELINE                            │
 ├─────────────────────────────────────────────────────────────┤
 │                                                              │
-│  Push ──► Lint ──► Test ──► Build ──► Security ──► Deploy   │
+│  Push ──► Changes ──► CSP/Security ──► Build ──► Deploy     │
 │                                                              │
-│   │        │        │        │          │           │        │
-│   ▼        ▼        ▼        ▼          ▼           ▼        │
-│  Git    ESLint    Jest    Docker     Bandit    Cloud Run    │
-│         TypeScript Pytest  Next.js   CodeQL                  │
-│                                       Snyk                   │
+│   │         │              │              │          │        │
+│   ▼         ▼              ▼              ▼          ▼        │
+│  Git    paths-filter   validate:csp   Docker    Cloud Run   │
+│  main    frontend/     test:security  CPU-only              │
+│  hml     backend                      torch                  │
 │                                                              │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ## GitHub Actions
 
-### Workflow Principal
+### Workflow Principal: Deploy to Cloud Run
 
 ```yaml
-# .github/workflows/ci-cd.yml
+# .github/workflows/deploy.yml
 
-name: CI/CD Pipeline
+name: Deploy to Cloud Run
 
 on:
   push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main]
+    branches: [main, hml]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy'
+        required: true
+        default: 'hml'
+        type: choice
+        options: [hml, production]
+      service:
+        description: 'Service to deploy'
+        required: true
+        default: 'all'
+        type: choice
+        options: [all, frontend, backend]
+```
 
-jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run type-check
+O workflow detecta automaticamente quais servicos foram alterados via `dorny/paths-filter@v3` e faz deploy seletivo. O ambiente e determinado pela branch: `main` = production, `hml` = staging. Deploy manual tambem disponivel via `workflow_dispatch`.
 
-  test:
-    needs: lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-      - run: npm ci
-      - run: npm run test:coverage
-      - uses: codecov/codecov-action@v3
+### Jobs
 
-  security:
-    needs: lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run CodeQL
-        uses: github/codeql-action/analyze@v2
-      - name: Run Snyk
-        uses: snyk/actions/node@master
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+| Job | Funcao |
+|-----|--------|
+| `changes` | Detecta arquivos alterados (paths-filter) e determina ambiente |
+| `deploy-frontend` | CSP validation + Security tests + Docker build + Deploy Cloud Run |
+| `deploy-backend` | Free disk space + Docker build (torch CPU-only) + Deploy Cloud Run |
 
-  build:
-    needs: [test, security]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/upload-artifact@v3
-        with:
-          name: build
-          path: .next/
+### Backend: Limpeza de Disco
 
-  deploy:
-    needs: build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: google-github-actions/auth@v1
-        with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
-      - uses: google-github-actions/deploy-cloudrun@v1
-        with:
-          service: frontend
-          region: us-central1
-          image: gcr.io/${{ secrets.GCP_PROJECT }}/frontend
+O backend build requer limpeza previa de disco no GitHub Actions runner (14GB) para comportar PyTorch + dependencias de ML:
+
+```yaml
+- name: Free disk space
+  run: |
+    sudo rm -rf /usr/share/dotnet
+    sudo rm -rf /opt/ghc
+    sudo rm -rf /usr/local/share/boost
+    sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+    sudo rm -rf /usr/share/swift
+    sudo rm -rf /usr/local/lib/android
+    sudo docker image prune -af 2>/dev/null || true
+    df -h
 ```
 
 ## Docker
@@ -134,96 +104,49 @@ CMD ["node", "server.js"]
 
 ### Backend Dockerfile
 
+Build em 2 stages com PyTorch CPU-only. Cloud Run nao tem GPU, entao CUDA e desnecessario. A instalacao do torch CPU-only antes do `requirements.txt` impede que `easyocr` puxe a versao CUDA (~2.5GB).
+
 ```dockerfile
-# apps/backend/Dockerfile
+# apps/backend/Dockerfile - 2-stage build
 
-FROM python:3.11-slim
+ARG PYTHON_VERSION=3.11
 
-WORKDIR /app
+# Stage 1: Builder
+FROM python:${PYTHON_VERSION}-slim as builder
 
-RUN apt-get update && apt-get install -y \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential gcc g++ pkg-config \
+    libglib2.0-0 libsm6 libxext6 libxrender-dev libgomp1 libglib2.0-dev \
+    tesseract-ocr tesseract-ocr-por libtesseract-dev \
+    libpq-dev libopencv-dev libgl1-mesa-dri libgthread-2.0-0 \
+    curl ca-certificates \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+WORKDIR /build
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+# PyTorch CPU-only FIRST - impede easyocr de puxar CUDA
+RUN pip install --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir \
+        torch==2.8.0+cpu torchvision==0.23.0+cpu \
+        --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip cache purge && \
+    find /usr/local/lib/python*/site-packages -name "*.pyc" -delete && \
+    find /usr/local/lib/python*/site-packages -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true && \
+    find /usr/local/lib/python*/site-packages/torch/lib -name "*.so.debug" -delete 2>/dev/null || true && \
+    find /usr/local/lib/python*/site-packages -name "tests" -type d -exec rm -rf {} + 2>/dev/null || true
 
+# Stage 2: Production
+FROM python:${PYTHON_VERSION}-slim as production
+# ... runtime deps, COPY --from=builder, entrypoint.sh via dumb-init
 EXPOSE 8080
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "main:app"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8080/api/v1/health || exit 1
+ENTRYPOINT ["dumb-init", "--", "/entrypoint.sh"]
 ```
 
-### Docker Compose (Dev)
-
-```yaml
-# docker-compose.yml
-
-version: '3.8'
-
-services:
-  frontend:
-    build: ./apps/frontend-nextjs
-    ports:
-      - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://backend:8080
-    depends_on:
-      - backend
-
-  backend:
-    build: ./apps/backend
-    ports:
-      - "8080:8080"
-    environment:
-      - FLASK_ENV=development
-      - SUPABASE_URL=${SUPABASE_URL}
-      - SUPABASE_KEY=${SUPABASE_KEY}
-      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
-    volumes:
-      - ./apps/backend:/app
-```
-
-## Cloud Run
-
-### Deploy Frontend
-
-```bash
-# Build e push
-gcloud builds submit \
-  --tag gcr.io/$PROJECT_ID/frontend \
-  ./apps/frontend-nextjs
-
-# Deploy
-gcloud run deploy frontend \
-  --image gcr.io/$PROJECT_ID/frontend \
-  --platform managed \
-  --region us-central1 \
-  --allow-unauthenticated \
-  --memory 512Mi \
-  --cpu 1 \
-  --max-instances 10
-```
-
-### Deploy Backend
-
-```bash
-# Build e push
-gcloud builds submit \
-  --tag gcr.io/$PROJECT_ID/backend \
-  ./apps/backend
-
-# Deploy
-gcloud run deploy backend \
-  --image gcr.io/$PROJECT_ID/backend \
-  --platform managed \
-  --region us-central1 \
-  --allow-unauthenticated \
-  --memory 1Gi \
-  --cpu 2 \
-  --max-instances 5 \
-  --set-env-vars "SUPABASE_URL=$SUPABASE_URL"
-```
+Arquivo unico: `Dockerfile`. Nao existe Dockerfile.optimized (removido por redundancia).
 
 ## Environments
 
@@ -245,9 +168,18 @@ Toda configuracao do deploy esta centralizada no GitHub (Settings > Secrets and 
 |--------|-----|
 | `GCP_SA_KEY` | Service account JSON para autenticacao GCP |
 | `OPENROUTER_API_KEY` | Chave API do OpenRouter (modelos LLM) |
-| `JWT_SECRET_KEY` | Chave secreta JWT (definida como SECRET_KEY no Cloud Run) |
+| `JWT_SECRET_KEY` | Chave secreta JWT (>= 32 chars, sem prefixo `dev-` em producao) |
+| `PASSWORD_SALT` | Salt para hashing de senhas |
 | `GCS_BUCKET_NAME` | Nome do bucket Google Cloud Storage |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Client ID OAuth Google (build arg frontend) |
+| `SUPABASE_URL` | URL do Supabase |
+| `SUPABASE_SERVICE_KEY` | Service key Supabase |
+| `SUPABASE_ANON_KEY` | Anon key Supabase |
+| `SUPABASE_DB_URL` | Connection string PostgreSQL |
+| `SUPABASE_JWT_SIGNING_KEY` | JWT signing key Supabase |
+| `HUGGINGFACE_API_KEY` | API key HuggingFace (embeddings) |
+| `EMAIL_PASSWORD` | Senha do email de notificacao |
+| `ADMIN_EMAILS` | Emails de administradores |
 
 #### Variables (configuracao nao-sensivel)
 
@@ -256,18 +188,18 @@ Toda configuracao do deploy esta centralizada no GitHub (Settings > Secrets and 
 | `GCP_PROJECT_ID` | `red-truck-468923-s4` | Projeto GCP |
 | `GCP_REGION` | `us-central1` | Regiao Cloud Run |
 | `NODE_VERSION` | `20` | Versao Node.js no CI |
-| `PRODUCTION_FRONTEND_SERVICE` | `roteiro-dispensacao-frontend` | Nome do servico Cloud Run frontend prod |
-| `PRODUCTION_BACKEND_SERVICE` | `roteiro-dispensacao-api` | Nome do servico Cloud Run backend prod |
-| `HML_FRONTEND_SERVICE` | `hml-frontend` | Nome do servico Cloud Run frontend hml |
-| `HML_BACKEND_SERVICE` | `hml-api` | Nome do servico Cloud Run backend hml |
+| `PRODUCTION_FRONTEND_SERVICE` | `roteiro-dispensacao-frontend` | Servico Cloud Run frontend prod |
+| `PRODUCTION_BACKEND_SERVICE` | `roteiro-dispensacao-api` | Servico Cloud Run backend prod |
+| `HML_FRONTEND_SERVICE` | `hml-frontend` | Servico Cloud Run frontend hml |
+| `HML_BACKEND_SERVICE` | `hml-api` | Servico Cloud Run backend hml |
 | `NEXT_PUBLIC_API_URL_PRODUCTION` | `https://api.roteirosdispensacao.com.br` | URL da API producao |
 | `NEXT_PUBLIC_API_URL_STAGING` | `https://hml-api.roteirosdispensacao.com.br` | URL da API staging |
 | `NEXT_PUBLIC_PRODUCTION_DOMAIN` | `roteirosdispensacao.com.br` | Dominio producao |
 | `NEXT_PUBLIC_STAGING_DOMAIN` | `hml.roteirosdispensacao.com.br` | Dominio staging |
 | `NEXT_PUBLIC_BASE_URL_PRODUCTION` | `https://roteirosdispensacao.com.br` | URL base producao |
 | `NEXT_PUBLIC_BASE_URL_STAGING` | `https://hml.roteirosdispensacao.com.br` | URL base staging |
-| `RAG_ENABLED` | `false` | Habilitar sistema RAG no backend |
-| `EMBEDDINGS_ENABLED` | `false` | Habilitar embeddings no backend |
+| `RAG_ENABLED` | `false` | Habilitar sistema RAG |
+| `EMBEDDINGS_ENABLED` | `false` | Habilitar embeddings |
 | `FRONTEND_PORT` | `3000` | Porta Cloud Run frontend |
 | `FRONTEND_MEMORY` | `512Mi` | Memoria Cloud Run frontend |
 | `FRONTEND_CPU` | `1` | CPUs Cloud Run frontend |
@@ -277,6 +209,10 @@ Toda configuracao do deploy esta centralizada no GitHub (Settings > Secrets and 
 | `BACKEND_CPU` | `1` | CPUs Cloud Run backend |
 | `BACKEND_MAX_INSTANCES` | `10` | Max instancias backend |
 | `BACKEND_TIMEOUT` | `300` | Timeout request backend (segundos) |
+| `EMBEDDING_MODEL` | modelo de embedding | Modelo HuggingFace |
+| `SEMANTIC_SIMILARITY_THRESHOLD` | threshold | Limiar de similaridade semantica |
+| `CORS_ORIGINS_PROD_SAFE` | origens separadas por `;` | CORS producao |
+| `CORS_ORIGINS_HML_SAFE` | origens separadas por `;` | CORS staging |
 
 ### Como alterar configuracao
 
@@ -323,22 +259,21 @@ logger.info("Request processed", extra={
 })
 ```
 
+### Client Error Reporting
+
+O frontend envia erros capturados pelo ErrorBoundary para o backend:
+
+```
+POST /api/v1/monitoring/client-error
+```
+
+Payload: `{ error, componentStack, url, userAgent, timestamp }`. Registrado no Cloud Logging para rastreamento.
+
 ## Gate de Seguranca CSP
 
 O pipeline de deploy do frontend inclui validacoes de seguranca CSP antes do build Docker:
 
 ```yaml
-# Etapas adicionadas ao deploy-frontend em deploy.yml
-
-- name: Setup Node.js
-  uses: actions/setup-node@v4
-  with:
-    node-version: '${{ vars.NODE_VERSION }}'
-
-- name: Install dependencies
-  working-directory: apps/frontend-nextjs
-  run: npm ci
-
 - name: CSP validation
   working-directory: apps/frontend-nextjs
   run: npm run validate:csp
@@ -347,8 +282,6 @@ O pipeline de deploy do frontend inclui validacoes de seguranca CSP antes do bui
   working-directory: apps/frontend-nextjs
   run: npm run test:security
 ```
-
-### O que cada etapa valida
 
 | Etapa | Comando | Validacoes |
 |-------|---------|------------|
