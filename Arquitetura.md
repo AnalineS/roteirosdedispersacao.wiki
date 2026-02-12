@@ -8,7 +8,7 @@
 └─────────────────────────┬───────────────────────────────────┘
                           │
 ┌─────────────────────────▼───────────────────────────────────┐
-│                 FRONTEND (Next.js 14)                        │
+│                 FRONTEND (Next.js 16)                        │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐          │
 │  │    Chat     │  │  Educacional│  │ Gamificacao │          │
 │  └─────────────┘  └─────────────┘  └─────────────┘          │
@@ -50,11 +50,11 @@
 
 | Tecnologia | Versao | Uso |
 |------------|--------|-----|
-| Next.js | 14 | Framework React com SSR |
+| Next.js | 16 | Framework React com SSR |
 | React | 19 | Biblioteca UI |
 | TypeScript | 5.x | Tipagem estatica |
 | Tailwind CSS | 3.x | Estilizacao |
-| Framer Motion | 11.x | Animacoes |
+| Framer Motion | 12.x | Animacoes |
 
 ### Backend
 

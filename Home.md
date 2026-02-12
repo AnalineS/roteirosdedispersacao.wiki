@@ -22,7 +22,7 @@ Plataforma educacional para orientacao sobre dispensacao de medicamentos para ha
 
 | Camada | Tecnologia |
 |--------|------------|
-| Frontend | Next.js 14 + React 19 + TypeScript |
+| Frontend | Next.js 16 + React 19 + TypeScript |
 | Backend | Flask 3.1 + Python 3.11 |
 | AI | OpenRouter (Llama 3.2 + Kimie K2) |
 | Vector DB | Supabase PostgreSQL + pgvector |
