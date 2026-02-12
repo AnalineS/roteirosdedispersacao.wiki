@@ -25,6 +25,7 @@
 
 **Funcionalidades**
 - [[Funcionalidades]]
+- [[Mapeamento de Funcionalidades]]
 - [[Funcionalidades Chat]]
 - [[Funcionalidades Gamificacao]]
 - [[Sistema de Busca PCDT]]
