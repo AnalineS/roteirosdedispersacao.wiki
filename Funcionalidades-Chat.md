@@ -19,8 +19,9 @@
 │  └───────────────────────────────────┘  │
 │                                         │
 ├─────────────────────────────────────────┤
+│  [Attachment Preview]  (se houver)      │
 │  MessageInput                           │
-│  [________________] [Enviar]            │
+│  [________________] [📎] [Enviar]       │
 └─────────────────────────────────────────┘
 ```
 
@@ -121,6 +122,7 @@ export function MessageInput({
   value,
   onChange,
   onSend,
+  onFileUpload,
   disabled
 }: MessageInputProps) {
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -143,6 +145,13 @@ export function MessageInput({
         aria-label="Campo de mensagem"
       />
       <button
+        onClick={() => fileInputRef.current?.click()}
+        disabled={disabled}
+        aria-label="Anexar arquivo"
+      >
+        📎
+      </button>
+      <button
         onClick={onSend}
         disabled={disabled || !value.trim()}
         className="px-4 py-2 bg-primary text-white rounded-lg"
@@ -154,6 +163,84 @@ export function MessageInput({
   );
 }
 ```
+
+## Upload de Arquivos (Novo - 2026-02-12)
+
+### Tipos Aceitos
+
+| Tipo | MIME | Extensao |
+|------|------|----------|
+| Imagem PNG | image/png | .png |
+| Imagem JPEG | image/jpeg | .jpg, .jpeg |
+| Imagem WebP | image/webp | .webp |
+| Documento PDF | application/pdf | .pdf |
+
+### Limites
+
+| Propriedade | Valor |
+|-------------|-------|
+| Tamanho maximo | 5MB (5 * 1024 * 1024 bytes) |
+| Texto extraido maximo | 2000 caracteres |
+| Encoding | Base64 |
+
+### Fluxo de Upload
+
+```
+1. Usuario clica no botao de anexo (📎)
+2. Seleciona arquivo do dispositivo
+3. Frontend valida:
+   - Tipo MIME (PNG, JPG, WEBP, PDF)
+   - Tamanho (max 5MB)
+4. FileReader converte para base64
+5. Arquivo armazenado como pendingAttachment
+6. Preview exibido na interface
+7. Ao enviar mensagem:
+   - attachment incluido no payload
+   - Backend extrai texto via OCR
+   - Texto concatenado ao contexto da pergunta
+   - RAG processa mensagem + contexto do arquivo
+```
+
+### Interface TypeScript
+
+```typescript
+interface ChatAttachmentPayload {
+  fileName: string;
+  mimeType: string;
+  base64Data: string;
+  sizeBytes: number;
+}
+
+interface ChatRequest {
+  message: string;
+  persona: string;
+  session_id?: string;
+  attachment?: ChatAttachmentPayload;
+}
+```
+
+### Backend OCR
+
+```python
+# blueprints/medical_core_blueprint.py
+
+def _extract_attachment_context(attachment: dict) -> str:
+    """Extract text via OCR from base64 image/PDF."""
+    # Validates MIME type against allowlist
+    # Validates base64 size (max ~5MB encoded)
+    # Calls MultimodalProcessor.process_base64()
+    # Returns extracted text (max 2000 chars)
+    # Graceful fallback if OCR unavailable
+```
+
+### Mensagens de Feedback
+
+| Situacao | Mensagem |
+|----------|----------|
+| Arquivo selecionado | Toast: "Arquivo {nome} anexado" |
+| Tipo invalido | Erro: "Tipo de arquivo nao suportado" |
+| Tamanho excedido | Erro: "Arquivo muito grande (max 5MB)" |
+| OCR indisponivel | "[Arquivo anexado, texto nao extraido]" |
 
 ## Estados
 
@@ -207,6 +294,9 @@ export function ChatError({ error, onRetry }: ChatErrorProps) {
 <span role="status" aria-live="polite">
   {isTyping ? 'Assistente esta digitando' : ''}
 </span>
+
+// Botao de upload
+<button aria-label="Anexar arquivo">
 ```
 
 ### Navegacao por Teclado
@@ -224,3 +314,4 @@ export function ChatError({ error, onRetry }: ChatErrorProps) {
 - Identificacao de remetente
 - Status de envio
 - Erros de conexao
+- Feedback de upload de arquivo

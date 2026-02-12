@@ -286,7 +286,8 @@ const recommendations = cis.getTopRecommendations(5);
 
 | Rota | Descricao |
 |------|-----------|
-| `/admin/analytics` | Dashboard basico |
+| `/admin` | Dashboard principal com atividade recente real |
+| `/admin/analytics` | Dashboard com metricas e usuarios em tempo real |
 | `/admin/analytics/master` | Master dashboard |
 
 ### Metricas Exibidas
@@ -297,6 +298,42 @@ const recommendations = cis.getTopRecommendations(5);
 - Progresso educacional
 - Core Web Vitals
 - Feedback ratings
+- Atividade recente (dados reais do backend)
+- Usuarios em tempo real (sessions ativas)
+
+### Endpoints Admin (Novo - 2026-02-12)
+
+#### GET /api/v1/analytics/admin/recent-activity
+
+Retorna atividade recente dos usuarios. Dados reais da tabela `analytics_events`.
+
+```json
+{
+  "recent_activity": [
+    {
+      "user_id": "abc123",
+      "user_name": "Maria",
+      "action": "Completou caso clinico",
+      "timestamp": "2026-02-12T10:30:00Z"
+    }
+  ]
+}
+```
+
+Requer JWT + email em ADMIN_EMAILS. Usado pelo admin dashboard (`/admin`).
+
+#### GET /api/v1/analytics/admin/realtime-users
+
+Retorna contagem de usuarios ativos em tempo real (sessions com atividade nos ultimos 5 minutos).
+
+```json
+{
+  "active_users": 12,
+  "window_minutes": 5
+}
+```
+
+Requer JWT + email em ADMIN_EMAILS. Usado pelo admin analytics (`/admin/analytics`).
 
 ## Configuracao de Ambiente
 

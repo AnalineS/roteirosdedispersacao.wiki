@@ -13,35 +13,261 @@
 │         │                │                │                  │
 │         └────────────────┼────────────────┘                  │
 │                          │                                   │
-│                 ┌────────▼────────┐                          │
-│                 │  Progress Store  │                          │
-│                 │   (Supabase)     │                          │
-│                 └──────────────────┘                          │
+│              ┌───────────▼───────────┐                       │
+│              │  Backend API (Flask)   │                       │
+│              │  gamification_blueprint│                       │
+│              └───────────┬───────────┘                       │
+│                          │                                   │
+│              ┌───────────▼───────────┐                       │
+│              │  SQLite + localStorage │                       │
+│              │  (hybrid storage)      │                       │
+│              └───────────────────────┘                       │
 └─────────────────────────────────────────────────────────────┘
 ```
+
+## Backend API (Novo - 2026-02-12)
+
+### Blueprint: `gamification_blueprint.py`
+
+**Arquivo:** `apps/backend/blueprints/gamification_blueprint.py` (1199 linhas)
+**Prefix:** `/api/v1`
+**Auth:** Todos os endpoints requerem JWT (`@require_auth`)
+
+### Endpoints
+
+#### GET /gamification/progress/:userId
+
+Retorna progresso completo do usuario.
+
+**Response:**
+
+```json
+{
+  "user_id": "abc123",
+  "total_xp": 450,
+  "level": 2,
+  "level_name": "Aprendiz",
+  "completed_cases": ["caso_001", "caso_002"],
+  "unlocked_achievements": ["first_step", "curious"],
+  "streak_days": 5,
+  "total_time_spent": 180,
+  "last_activity": "2026-02-12T10:30:00Z"
+}
+```
+
+#### GET /gamification/achievements/:userId
+
+Retorna achievements desbloqueados e disponiveis.
+
+**Response:**
+
+```json
+{
+  "unlocked": [
+    {
+      "id": "first_step",
+      "name": "Primeiro Passo",
+      "unlocked_at": "2026-02-10T08:00:00Z"
+    }
+  ],
+  "available": [
+    {
+      "id": "expert",
+      "name": "Expert",
+      "description": "Completar todos os modulos",
+      "progress": 0.57
+    }
+  ]
+}
+```
+
+#### GET /gamification/leaderboard
+
+Retorna top usuarios por XP.
+
+**Query params:** `?limit=10` (default 10, max 50)
+
+**Response:**
+
+```json
+{
+  "leaderboard": [
+    {
+      "rank": 1,
+      "user_id": "user_001",
+      "user_name": "Maria",
+      "total_xp": 1500,
+      "level": 5
+    }
+  ],
+  "total_users": 42
+}
+```
+
+#### POST /gamification/quiz
+
+Submete resposta de quiz.
+
+**Request:**
+
+```json
+{
+  "quiz_id": "quiz_001",
+  "question_id": "q_003",
+  "answer": "B",
+  "time_spent": 45
+}
+```
+
+**Response:**
+
+```json
+{
+  "correct": true,
+  "xp_earned": 10,
+  "total_xp": 460,
+  "streak_bonus": false
+}
+```
+
+#### GET /gamification/notifications
+
+Retorna notificacoes de gamificacao para o usuario autenticado.
+
+**Response:**
+
+```json
+{
+  "notifications": [
+    {
+      "id": "notif_001",
+      "type": "achievement_unlocked",
+      "title": "Conquista desbloqueada!",
+      "message": "Voce ganhou 'Primeiro Passo'",
+      "read": false,
+      "created_at": "2026-02-12T10:00:00Z"
+    }
+  ]
+}
+```
+
+#### POST /gamification/sync
+
+Sincroniza progresso local (localStorage) com backend.
+
+**Request:**
+
+```json
+{
+  "local_progress": {
+    "total_xp": 450,
+    "completed_cases": ["caso_001"],
+    "unlocked_achievements": ["first_step"],
+    "streak_days": 3
+  }
+}
+```
+
+**Response:**
+
+```json
+{
+  "synced": true,
+  "merged_progress": { ... },
+  "conflicts": []
+}
+```
+
+#### GET /gamification/certification-progress
+
+Retorna progresso para certificacao. Tipo alinhado com `CertificationProgress` do frontend.
+
+**Response:**
+
+```json
+{
+  "userId": "abc123",
+  "userName": "Maria",
+  "email": "maria@example.com",
+  "startDate": "2026-01-15T00:00:00Z",
+  "lastActivity": "2026-02-12T10:30:00Z",
+  "casesCompleted": [
+    {
+      "caseId": "caso_001",
+      "caseTitle": "Caso Pediatrico Basico",
+      "category": "pediatrico",
+      "difficulty": "basico",
+      "score": 85,
+      "maxScore": 100,
+      "percentage": 85,
+      "timeSpent": 30,
+      "attemptNumber": 1,
+      "completionDate": "2026-02-10T08:00:00Z"
+    }
+  ],
+  "totalScore": 85,
+  "averageScore": 85,
+  "totalTimeSpent": 30,
+  "certificationStatus": "in_progress",
+  "strengthAreas": ["pediatrico"],
+  "improvementAreas": ["adulto", "gravidez"],
+  "recommendedCases": ["caso_003_adulto", "caso_004_gravidez"]
+}
+```
+
+#### POST /gamification/progress
+
+Atualiza progresso do usuario.
+
+**Request:**
+
+```json
+{
+  "action": "complete_case",
+  "case_id": "caso_002",
+  "score": 90,
+  "time_spent": 25
+}
+```
+
+#### POST /gamification/achievements/unlock
+
+Desbloqueia achievement manualmente.
+
+**Request:**
+
+```json
+{
+  "achievement_id": "perfectionist",
+  "context": {
+    "quiz_id": "quiz_001",
+    "score": 100
+  }
+}
+```
+
+### Seguranca
+
+- JWT obrigatorio em todos os endpoints
+- userId no path validado contra token do usuario (previne acesso a dados de outros)
+- Input validation com schema explicito para POST
+- Rate limiting via SQLite rate limiter
+
+---
 
 ## Sistema de Pontos
 
 ### Acoes e Valores
 
 ```typescript
-// lib/gamification/points.ts
-
 export const POINT_VALUES = {
-  // Modulos
   MODULE_COMPLETE: 100,
   MODULE_START: 10,
-
-  // Quiz
   QUIZ_CORRECT: 10,
   QUIZ_COMPLETE: 25,
   QUIZ_PERFECT: 50,
-
-  // Chat
   CHAT_MESSAGE: 2,
   CHAT_FEEDBACK: 5,
-
-  // Engajamento
   DAILY_LOGIN: 5,
   STREAK_BONUS: 10,
   PROFILE_COMPLETE: 20
@@ -62,7 +288,7 @@ export function applyStreakBonus(
   points: number,
   streakDays: number
 ): number {
-  const bonus = Math.min(streakDays * 0.1, 0.5); // Max 50% bonus
+  const bonus = Math.min(streakDays * 0.1, 0.5);
   return Math.floor(points * (1 + bonus));
 }
 ```
@@ -72,8 +298,6 @@ export function applyStreakBonus(
 ### Definicoes
 
 ```typescript
-// lib/gamification/badges.ts
-
 export const BADGES = {
   FIRST_STEP: {
     id: 'first_step',
@@ -120,31 +344,6 @@ export const BADGES = {
 };
 ```
 
-### Verificacao
-
-```typescript
-export function checkBadgeEligibility(
-  user: UserProgress,
-  badge: Badge
-): boolean {
-  for (const [key, value] of Object.entries(badge.criteria)) {
-    if ((user[key] || 0) < value) {
-      return false;
-    }
-  }
-  return true;
-}
-
-export function awardBadge(
-  userId: string,
-  badgeId: string
-): Promise<void> {
-  return supabase
-    .from('user_badges')
-    .insert({ user_id: userId, badge_id: badgeId });
-}
-```
-
 ## Sistema de Niveis
 
 ### Definicoes
@@ -157,23 +356,6 @@ export const LEVELS = [
   { level: 4, name: 'Conhecedor', min_points: 601, max_points: 1000 },
   { level: 5, name: 'Especialista', min_points: 1001, max_points: Infinity }
 ];
-```
-
-### Calculo
-
-```typescript
-export function calculateLevel(points: number): Level {
-  return LEVELS.find(
-    level => points >= level.min_points && points <= level.max_points
-  ) || LEVELS[0];
-}
-
-export function calculateProgress(points: number): number {
-  const level = calculateLevel(points);
-  const range = level.max_points - level.min_points;
-  const progress = points - level.min_points;
-  return Math.min((progress / range) * 100, 100);
-}
 ```
 
 ## Componentes UI
@@ -241,65 +423,48 @@ export function LevelProgress({ points }: { points: number }) {
 }
 ```
 
-## API Backend
-
-### Endpoints
-
-```python
-# blueprints/authentication_blueprint.py
-
-@bp.route('/api/v1/auth/gamification/points', methods=['POST'])
-def add_points():
-    data = request.json
-    user_id = get_current_user_id()
-    action = data['action']
-
-    points = calculate_points(action)
-    new_total = update_user_points(user_id, points)
-
-    # Verificar badges
-    new_badges = check_new_badges(user_id)
-
-    return jsonify({
-        'points_earned': points,
-        'total_points': new_total,
-        'new_badges': new_badges
-    })
-
-@bp.route('/api/v1/auth/gamification/progress', methods=['GET'])
-def get_progress():
-    user_id = get_current_user_id()
-    progress = get_user_progress(user_id)
-
-    return jsonify({
-        'points': progress.points,
-        'level': calculate_level(progress.points),
-        'badges': progress.badges,
-        'streak': progress.streak_days
-    })
-```
-
 ## Storage
 
-### Schema
+### Schema Backend (SQLite)
 
 ```sql
-CREATE TABLE user_progress (
-    user_id UUID PRIMARY KEY REFERENCES users(id),
-    points INTEGER DEFAULT 0,
-    streak_days INTEGER DEFAULT 0,
-    last_login DATE,
-    modules_completed INTEGER DEFAULT 0,
-    chat_messages INTEGER DEFAULT 0,
-    perfect_quizzes INTEGER DEFAULT 0,
-    updated_at TIMESTAMP DEFAULT NOW()
-);
+-- learning_progress table (DatabaseManager)
+total_xp INTEGER DEFAULT 0
+completed_cases TEXT  -- JSON array
+unlocked_achievements TEXT  -- JSON array
+streak_days INTEGER DEFAULT 0
+total_time_spent INTEGER DEFAULT 0
+last_activity TIMESTAMP
 
-CREATE TABLE user_badges (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES users(id),
-    badge_id VARCHAR(50) NOT NULL,
-    earned_at TIMESTAMP DEFAULT NOW(),
-    UNIQUE(user_id, badge_id)
-);
+-- certifications table (DatabaseManager)
+user_id TEXT
+status TEXT  -- eligible/pending/issued
+requirements_met TEXT  -- JSON
+issued_at TIMESTAMP
 ```
+
+### Frontend Cache
+
+```typescript
+// localStorage keys
+'gamification_progress'  // cache do gamificationAPI
+'simulador_session_history'  // session history do simulador
+```
+
+## Integracao Frontend-Backend
+
+### gamificationAPI.ts
+
+Singleton service que:
+1. Verifica cache local primeiro (TTL: 5 min)
+2. Faz fetch para `/api/v1/gamification/*` endpoints
+3. Atualiza cache local com resposta
+4. Fallback honesto se backend indisponivel
+
+### Hooks
+
+| Hook | Funcao |
+|------|--------|
+| `useGamification()` | Estado completo de gamificacao |
+| `useProgressData()` | Dados de progresso para UI |
+| `useSafeAuth()` | User ID e token para requests |

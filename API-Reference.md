@@ -20,15 +20,21 @@ Authorization: Bearer <token>
 
 #### POST /api/v1/chat
 
-Envia mensagem para o assistente.
+Envia mensagem para o assistente. Aceita anexo opcional com OCR.
 
 **Request**
 
 ```json
 {
   "message": "Qual a dose de rifampicina?",
-  "persona": "dr-gasnelio",
-  "session_id": "uuid-opcional"
+  "persona": "dr_gasnelio",
+  "session_id": "uuid-opcional",
+  "attachment": {
+    "fileName": "receita.png",
+    "mimeType": "image/png",
+    "base64Data": "iVBORw0KGgo...",
+    "sizeBytes": 245000
+  }
 }
 ```
 
@@ -36,19 +42,31 @@ Envia mensagem para o assistente.
 
 ```json
 {
-  "message": "De acordo com o PCDT...",
-  "persona": "dr-gasnelio",
-  "session_id": "uuid",
+  "response": "De acordo com o PCDT...",
+  "persona": "dr_gasnelio",
+  "confidence": 0.92,
+  "rag_used": true,
+  "rag_system": "supabase_rag",
   "sources": ["hanseniase.md"],
-  "quality_score": 0.92
+  "medical_validation": "completed",
+  "timestamp": "2026-02-12T10:00:00Z"
 }
 ```
+
+**Attachment (opcional)**
+
+| Campo | Tipo | Descricao |
+|-------|------|-----------|
+| fileName | string | Nome do arquivo |
+| mimeType | string | `image/png`, `image/jpeg`, `image/webp`, `application/pdf` |
+| base64Data | string | Conteudo em base64 (max ~5MB encoded) |
+| sizeBytes | number | Tamanho em bytes |
 
 **Erros**
 
 | Codigo | Descricao |
 |--------|-----------|
-| 400 | Requisicao invalida |
+| 400 | Mensagem ausente ou persona invalida |
 | 429 | Rate limit excedido |
 | 500 | Erro interno |
 
@@ -66,7 +84,7 @@ Lista personas disponiveis.
 {
   "personas": [
     {
-      "id": "dr-gasnelio",
+      "id": "dr_gasnelio",
       "name": "Dr. Gasnelio",
       "description": "Farmaceutico clinico",
       "style": "tecnico"
@@ -85,38 +103,63 @@ Lista personas disponiveis.
 
 Detalhes de uma persona.
 
-**Response**
-
-```json
-{
-  "id": "dr-gasnelio",
-  "name": "Dr. Gasnelio",
-  "description": "Farmaceutico clinico especialista",
-  "capabilities": ["dosagem", "interacoes", "farmacovigilancia"],
-  "model": "llama-3.2-3b"
-}
-```
-
 ---
 
 ### Health
 
 #### GET /api/v1/health
 
-Status do sistema.
+Status do sistema. Use `?detailed=true` para informacoes detalhadas de RAG.
 
 **Response**
 
 ```json
 {
   "status": "healthy",
-  "version": "1.2.0",
-  "services": {
-    "database": "ok",
-    "vector_store": "ok",
-    "ai_models": "ok"
-  },
-  "uptime": 86400
+  "medical_system": "operational",
+  "ai_models": "available",
+  "validation_system": "active",
+  "rag": "CONNECTED",
+  "timestamp": "2026-02-12T10:00:00Z",
+  "version": "1.0.0"
+}
+```
+
+#### GET /api/v1/health/live
+
+Kubernetes liveness probe.
+
+#### GET /api/v1/health/ready
+
+Kubernetes readiness probe.
+
+---
+
+### Validacao Medica
+
+#### POST /api/v1/validate/medical
+
+Valida qualidade de resposta medica usando regras.
+
+**Request**
+
+```json
+{
+  "response_text": "A dose de rifampicina para adultos...",
+  "sources": ["pcdt_hanseniase_2022"]
+}
+```
+
+**Response**
+
+```json
+{
+  "medical_accuracy": 0.88,
+  "citation_quality": 0.75,
+  "safety_score": 0.92,
+  "validated": true,
+  "warnings": [],
+  "timestamp": "2026-02-12T10:00:00Z"
 }
 ```
 
@@ -150,40 +193,67 @@ Envia feedback sobre resposta.
 
 ---
 
-### User
+### Authentication
 
-#### GET /api/v1/user/profile
+#### POST /api/v1/auth/login
 
-Perfil do usuario autenticado.
-
-**Response**
-
-```json
-{
-  "id": "uuid",
-  "email": "user@example.com",
-  "name": "Usuario",
-  "created_at": "2024-01-01T00:00:00Z"
-}
-```
-
-#### PUT /api/v1/user/profile
-
-Atualiza perfil.
+Login com email e senha.
 
 **Request**
 
 ```json
 {
-  "name": "Novo Nome"
+  "email": "user@example.com",
+  "password": "senha123"
 }
 ```
 
+**Response**
+
+```json
+{
+  "access_token": "eyJ...",
+  "refresh_token": "eyJ...",
+  "user": {
+    "id": "uuid",
+    "email": "user@example.com",
+    "name": "Usuario",
+    "roles": ["user"]
+  }
+}
+```
+
+#### POST /api/v1/auth/register
+
+Registrar novo usuario.
+
+#### POST /api/v1/auth/password-reset
+
+Solicitar recuperacao de senha (envia email real).
+
+**Request**
+
+```json
+{
+  "email": "user@example.com"
+}
+```
+
+#### POST /api/v1/auth/refresh
+
+Renovar access token.
+
+#### POST /api/v1/auth/logout
+
+Encerrar sessao.
+
 ---
 
-### Gamification
+### Gamification (Novo - 2026-02-12)
 
-#### GET /api/v1/auth/gamification/progress
+Todos os endpoints requerem `Authorization: Bearer <token>`.
+
+#### GET /api/v1/gamification/progress/:userId
 
 Progresso do usuario.
 
@@ -191,26 +261,61 @@ Progresso do usuario.
 
 ```json
 {
-  "points": 450,
-  "level": {
-    "number": 2,
-    "name": "Aprendiz"
-  },
-  "badges": ["first_step", "curious"],
-  "streak_days": 5
+  "user_id": "abc123",
+  "total_xp": 450,
+  "level": 2,
+  "level_name": "Aprendiz",
+  "completed_cases": ["caso_001", "caso_002"],
+  "unlocked_achievements": ["first_step", "curious"],
+  "streak_days": 5,
+  "total_time_spent": 180
 }
 ```
 
-#### POST /api/v1/auth/gamification/points
+#### GET /api/v1/gamification/achievements/:userId
 
-Adiciona pontos.
+Achievements do usuario.
+
+**Response**
+
+```json
+{
+  "unlocked": [
+    { "id": "first_step", "name": "Primeiro Passo", "unlocked_at": "..." }
+  ],
+  "available": [
+    { "id": "expert", "name": "Expert", "progress": 0.57 }
+  ]
+}
+```
+
+#### GET /api/v1/gamification/leaderboard
+
+Top usuarios. Query: `?limit=10` (max 50).
+
+**Response**
+
+```json
+{
+  "leaderboard": [
+    { "rank": 1, "user_id": "...", "user_name": "Maria", "total_xp": 1500, "level": 5 }
+  ],
+  "total_users": 42
+}
+```
+
+#### POST /api/v1/gamification/quiz
+
+Submeter resposta de quiz.
 
 **Request**
 
 ```json
 {
-  "action": "MODULE_COMPLETE",
-  "module_id": "tratamento-pb"
+  "quiz_id": "quiz_001",
+  "question_id": "q_003",
+  "answer": "B",
+  "time_spent": 45
 }
 ```
 
@@ -218,31 +323,106 @@ Adiciona pontos.
 
 ```json
 {
-  "points_earned": 100,
-  "total_points": 550,
-  "new_badges": []
+  "correct": true,
+  "xp_earned": 10,
+  "total_xp": 460
 }
 ```
+
+#### GET /api/v1/gamification/notifications
+
+Notificacoes de gamificacao do usuario autenticado.
+
+#### POST /api/v1/gamification/sync
+
+Sincronizar progresso local com backend.
+
+**Request**
+
+```json
+{
+  "local_progress": {
+    "total_xp": 450,
+    "completed_cases": ["caso_001"],
+    "unlocked_achievements": ["first_step"]
+  }
+}
+```
+
+#### GET /api/v1/gamification/certification-progress
+
+Progresso para certificacao (tipo alinhado com frontend `CertificationProgress`).
+
+**Response**
+
+```json
+{
+  "userId": "abc123",
+  "userName": "Maria",
+  "casesCompleted": [
+    {
+      "caseId": "caso_001",
+      "caseTitle": "Caso Pediatrico",
+      "category": "pediatrico",
+      "score": 85,
+      "percentage": 85
+    }
+  ],
+  "averageScore": 85,
+  "certificationStatus": "in_progress",
+  "strengthAreas": ["pediatrico"],
+  "improvementAreas": ["adulto"],
+  "recommendedCases": ["caso_003"]
+}
+```
+
+#### POST /api/v1/gamification/progress
+
+Atualizar progresso.
+
+#### POST /api/v1/gamification/achievements/unlock
+
+Desbloquear achievement.
 
 ---
 
-### Analytics
+### Analytics (Admin)
 
-#### GET /api/v1/analytics
+Requerem JWT + email em ADMIN_EMAILS.
 
-Metricas de uso.
+#### GET /api/v1/analytics/admin/stats
+
+Estatisticas gerais do sistema.
+
+#### GET /api/v1/analytics/admin/recent-activity (Novo)
+
+Atividade recente dos usuarios.
 
 **Response**
 
 ```json
 {
-  "total_messages": 1500,
-  "active_users": 120,
-  "avg_response_time": 1.2,
-  "popular_topics": [
-    {"topic": "dosagem", "count": 450},
-    {"topic": "efeitos", "count": 320}
+  "recent_activity": [
+    {
+      "user_id": "abc123",
+      "user_name": "Maria",
+      "action": "Completou caso clinico",
+      "timestamp": "2026-02-12T10:30:00Z"
+    }
   ]
+}
+```
+
+#### GET /api/v1/analytics/admin/realtime-users (Novo)
+
+Usuarios ativos em tempo real.
+
+**Response**
+
+```json
+{
+  "active_users": 12,
+  "window_minutes": 5
 }
 ```
 
@@ -254,6 +434,8 @@ Metricas de uso.
 |----------|--------|
 | /api/v1/chat | 20/min |
 | /api/v1/auth/* | 5/min |
+| /api/v1/gamification/* | 60/min |
+| /api/v1/analytics/admin/* | 30/min |
 | /api/v1/* | 100/min |
 
 ## Codigos de Erro
@@ -287,40 +469,6 @@ X-Request-ID: uuid
 X-RateLimit-Limit: 100
 X-RateLimit-Remaining: 99
 X-RateLimit-Reset: 1234567890
-```
-
-## SDKs
-
-### JavaScript/TypeScript
-
-```typescript
-import { RoteiroAPI } from '@roteiro/sdk';
-
-const api = new RoteiroAPI({
-  baseUrl: 'https://api.roteirosdedispensacao.com',
-  token: 'seu-token'
-});
-
-const response = await api.chat.send({
-  message: 'Qual a dose?',
-  persona: 'dr-gasnelio'
-});
-```
-
-### Python
-
-```python
-from roteiro_sdk import RoteiroAPI
-
-api = RoteiroAPI(
-    base_url='https://api.roteirosdedispensacao.com',
-    token='seu-token'
-)
-
-response = api.chat.send(
-    message='Qual a dose?',
-    persona='dr-gasnelio'
-)
 ```
 
 ## OpenAPI

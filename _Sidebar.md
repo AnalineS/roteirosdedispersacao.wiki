@@ -3,6 +3,7 @@
 **Inicio**
 - [[Home]]
 - [[API Reference]]
+- [[Mapeamento de Funcionalidades]]
 
 **Arquitetura**
 - [[Arquitetura]]
@@ -25,9 +26,11 @@
 
 **Funcionalidades**
 - [[Funcionalidades]]
-- [[Mapeamento de Funcionalidades]]
 - [[Funcionalidades Chat]]
 - [[Funcionalidades Gamificacao]]
+- [[Funcionalidades Upload Arquivos]]
+- [[Funcionalidades Certificacao]]
+- [[Funcionalidades Simulador]]
 - [[Sistema de Busca PCDT]]
 
 **Analytics**
@@ -37,6 +40,7 @@
 - [[Padroes de Escrita e Tom]]
 - [[Acessibilidade de Componentes]]
 - [[UX Inclusivo]]
+- [[A11Y Checklist]]
 
 **Operacoes**
 - [[Guia de Desenvolvimento]]

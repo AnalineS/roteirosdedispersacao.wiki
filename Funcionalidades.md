@@ -5,12 +5,13 @@
 A plataforma oferece multiplas funcionalidades educacionais integradas.
 
 ```
-┌───────────────────────────────────────────────────────────────────────────────┐
-│                              FUNCIONALIDADES                                   │
-├───────────┬───────────┬───────────┬───────────┬───────────┬──────────────────┤
-│   Busca   │   Chat    │ Educacional│ Gamificacao│ Simulador │    Feedback     │
-│   PCDT    │  IA Dual  │   Modulos  │   Pontos   │Medicamentos│      CIS       │
-└───────────┴───────────┴───────────┴───────────┴───────────┴──────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│                              FUNCIONALIDADES                                       │
+├───────────┬───────────┬───────────┬───────────┬───────────┬───────────┬──────────┤
+│   Busca   │   Chat    │ Educacional│ Gamificacao│ Simulador │ Certificacao│Feedback│
+│   PCDT    │  IA Dual  │   Modulos  │   Pontos   │Medicamentos│  Programa │  CIS   │
+│           │ + Upload  │            │  + Backend │ + History  │  + Backend │        │
+└───────────┴───────────┴───────────┴───────────┴───────────┴───────────┴──────────┘
 ```
 
 ## Busca PCDT
@@ -58,11 +59,14 @@ Interface de conversa com dois assistentes de IA.
 - Validacao de qualidade
 - Suporte a multiplas sessoes
 - Coleta de feedback integrada
+- **Upload de arquivos** (imagens PNG/JPG/WEBP e PDFs ate 5MB) com OCR
 
 ### Fluxo
 
 ```
-Usuario -> Seleciona Persona -> Envia Mensagem
+Usuario -> Seleciona Persona -> Envia Mensagem (+ Arquivo opcional)
+                                    |
+                            [OCR se arquivo anexado]
                                     |
                             RAG Retrieval
                                     |
@@ -74,6 +78,21 @@ Usuario -> Seleciona Persona -> Envia Mensagem
                                     |
                             Feedback (CIS)
 ```
+
+### Upload de Arquivos (Novo - 2026-02-12)
+
+| Propriedade | Valor |
+|-------------|-------|
+| Tipos aceitos | PNG, JPG, WEBP, PDF |
+| Tamanho maximo | 5MB |
+| Processamento | OCR via MultimodalProcessor (EasyOCR + Tesseract) |
+| Limite de texto | 2000 caracteres extraidos |
+
+```
+Arquivo -> Validacao (tipo + tamanho) -> Base64 -> Backend OCR -> Texto extraido -> Contexto RAG
+```
+
+Para mais detalhes: [Chat Interface](Funcionalidades-Chat)
 
 ## Modulos Educacionais
 
@@ -97,6 +116,22 @@ Usuario -> Seleciona Persona -> Envia Mensagem
 - Certificado de conclusao
 
 ## Sistema de Gamificacao
+
+### Backend API (Novo - 2026-02-12)
+
+9 endpoints em `/api/v1/gamification/*`, todos com JWT auth:
+
+| Endpoint | Metodo | Descricao |
+|----------|--------|-----------|
+| `/progress/:userId` | GET | Progresso do usuario (XP, nivel, casos) |
+| `/achievements/:userId` | GET | Achievements desbloqueados |
+| `/leaderboard` | GET | Top usuarios por XP |
+| `/quiz` | POST | Submeter resposta de quiz |
+| `/notifications` | GET | Notificacoes de gamificacao |
+| `/sync` | POST | Sincronizar progresso local |
+| `/certification-progress` | GET | Progresso para certificacao |
+| `/progress` | POST | Atualizar progresso |
+| `/achievements/unlock` | POST | Desbloquear achievement |
 
 ### Pontuacao
 
@@ -126,6 +161,8 @@ Usuario -> Seleciona Persona -> Envia Mensagem
 | Conhecedor | 501-1000 |
 | Especialista | 1001+ |
 
+Para mais detalhes: [Gamificacao](Funcionalidades-Gamificacao)
+
 ## Simulador de Medicamentos
 
 ### Funcionalidades
@@ -134,6 +171,7 @@ Usuario -> Seleciona Persona -> Envia Mensagem
 - Visualizacao de esquemas
 - Cronograma de tratamento
 - Alertas de interacoes
+- **Persistencia de session history** em localStorage (max 50 sessoes)
 
 ### Interface
 
@@ -151,6 +189,42 @@ Usuario -> Seleciona Persona -> Envia Mensagem
 |  Clofazimina: 300mg + 50mg          |
 +-------------------------------------+
 ```
+
+### Persistencia (Novo - 2026-02-12)
+
+| Propriedade | Valor |
+|-------------|-------|
+| Storage | localStorage |
+| Key | `simulador_session_history` |
+| Limite | 50 sessoes mais recentes |
+| Dados | CaseSession[] com Date hydration |
+
+## Sistema de Certificacao
+
+### Funcionalidades
+
+- Progresso rastreado via gamification API
+- Verificacao de elegibilidade por criterios (score, casos, categorias)
+- Geracao de certificados PDF com QR code
+- Verificacao de autenticidade
+
+### Criterios
+
+| Criterio | Valor |
+|----------|-------|
+| Score minimo | 80% |
+| Casos obrigatorios | 4 de 5 |
+| Categorias obrigatorias | pediatrico, adulto, gravidez |
+| Prazo | 90 dias |
+| Tentativas por caso | Max 3 |
+
+### Backend (Atualizado - 2026-02-12)
+
+`GET /api/v1/gamification/certification-progress` retorna:
+- Status: `not_started`, `in_progress`, `eligible`, `certified`
+- Casos completados com scores detalhados
+- Areas fortes e areas de melhoria
+- Casos recomendados
 
 ## Sistema de Feedback (CIS)
 
@@ -179,10 +253,18 @@ Sistema interno de melhoria continua com 28 metodos.
 
 | Rota | Descricao |
 |------|-----------|
-| `/admin/analytics` | Dashboard basico |
+| `/admin` | Dashboard principal com atividade recente real |
+| `/admin/analytics` | Dashboard com metricas e usuarios em tempo real |
 | `/admin/analytics/master` | Master dashboard |
 
 Para mais detalhes: [Analytics e Observabilidade](Analytics-e-Observabilidade)
+
+## Validacao Medica (Atualizado - 2026-02-12)
+
+`POST /api/v1/validate/medical` agora usa `MedicalResponseValidator`:
+- Validacao baseada em regras (nao mais hardcoded)
+- Scores reais de precisao medica, qualidade de citacoes e seguranca
+- Avalia conteudo recebido contra criterios farmaceuticos
 
 ## Subpaginas
 
@@ -191,4 +273,7 @@ Para mais detalhes: [Analytics e Observabilidade](Analytics-e-Observabilidade)
 - [Modulos Educacionais](Funcionalidades-Modulos)
 - [Gamificacao](Funcionalidades-Gamificacao)
 - [Simulador](Funcionalidades-Simulador)
+- [Certificacao](Funcionalidades-Certificacao)
 - [Analytics](Analytics-e-Observabilidade)
+- [Upload de Arquivos](Funcionalidades-Upload-Arquivos)
+- [Gamificacao Backend API](Funcionalidades-Gamificacao-API)

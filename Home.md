@@ -10,13 +10,15 @@ Plataforma educacional para orientacao sobre dispensacao de medicamentos para ha
 | [Sistema de Personas](Sistema-de-Personas) | Dr. Gasnelio e Ga |
 | [Sistema RAG](Sistema-RAG) | Base de conhecimento |
 | [Busca PCDT](Sistema-de-Busca-PCDT) | Auto-sugestoes e filtros medicos |
-| [Funcionalidades](Funcionalidades) | Chat, modulos, gamificacao |
+| [Funcionalidades](Funcionalidades) | Chat, modulos, gamificacao, upload |
+| [Gamificacao API](Funcionalidades-Gamificacao) | 9 endpoints backend |
 | [Analytics](Analytics-e-Observabilidade) | GA4, Clarity, CIS |
 | [Seguranca](Seguranca-e-Compliance) | LGPD, acessibilidade |
 | [Testes](Testes-e-QA) | 15 tipos de testes |
 | [Deploy](Deploy-e-CI-CD) | Cloud Run, Docker |
 | [Desenvolvimento](Guia-de-Desenvolvimento) | Setup e padroes |
 | [API Reference](API-Reference) | Endpoints |
+| [Mapeamento](Mapeamento-de-Funcionalidades) | Status de todas as funcionalidades |
 
 ## Stack
 
@@ -39,11 +41,22 @@ Plataforma educacional para orientacao sobre dispensacao de medicamentos para ha
 ## Metricas
 
 - 35+ rotas frontend
-- 8 blueprints backend
+- 15 blueprints backend ativos
+- 9 endpoints de gamificacao
 - 15 tipos de testes
 - 28 metodos de analytics (CIS)
 - WCAG 2.1 AA
 - LGPD compliance
+
+## Atualizacao Recente (2026-02-12)
+
+- Gamificacao backend com 9 endpoints reais
+- Upload de arquivos no chat (imagens + PDF com OCR)
+- Session history do simulador persistido
+- 7 blueprints adicionais registrados
+- Validacao medica real implementada
+- Admin dashboard com dados reais
+- Cadastro e recuperacao de senha integrados
 
 ## Links
 
