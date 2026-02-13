@@ -153,6 +153,62 @@ def process_base64(self, base64_data: str, mime_type: str) -> Optional[Dict]:
 | OCR falha | Log warning | "Attachment OCR failed: {erro}" |
 | OCR indisponivel | No contexto | "[Arquivo anexado, texto nao extraido]" |
 
+## Preview de Anexo no Input (Novo - 2026-02-12)
+
+Quando um arquivo e selecionado, um chip visual aparece na area de input:
+
+```
+┌─────────────────────────────────────────────────┐
+│  [receita.png (245KB) ×]  [________________] [Enviar] │
+└─────────────────────────────────────────────────┘
+```
+
+### Componente
+
+```typescript
+// components/chat/accessibility/AccessibleChatInput.tsx
+
+{pendingAttachment && (
+  <div className="attachment-chip" role="status"
+    aria-label={`Arquivo anexado: ${pendingAttachment.fileName}`}>
+    <span>{pendingAttachment.fileName} ({(pendingAttachment.sizeBytes / 1024).toFixed(0)}KB)</span>
+    <button onClick={onRemoveAttachment} aria-label="Remover anexo">&times;</button>
+  </div>
+)}
+```
+
+### Props Threading
+
+```
+page.tsx (pendingAttachment state)
+  └─ ModernChatContainer (pendingAttachment, onRemoveAttachment)
+       └─ AccessibleChatInput (pendingAttachment, onRemoveAttachment)
+            └─ Attachment chip rendered
+```
+
+## Fluxo Corrigido de Envio (2026-02-12)
+
+Antes da auditoria, o attachment era convertido em texto descritivo e o `base64Data` era descartado antes de chegar ao backend. O OCR nunca recebia o arquivo real.
+
+Fluxo corrigido:
+
+```
+1. Usuario anexa arquivo -> pendingAttachment (com base64Data)
+2. page.tsx:sendMessageWithHistory():
+   - Captura pendingAttachment ANTES de limpar estado
+   - Cria userMessage com texto descritivo para display
+   - Chama sendMessage(msg, persona, 0, skipUserMessageAdd=true, attachment)
+3. useChat.ts:sendMessage():
+   - Se attachment com base64Data presente:
+     -> Chama sendChatMessage() direto ao backend (OCR path)
+   - Se sem attachment:
+     -> Chama personaRAG.queryWithPersona() (RAG local)
+4. Backend /api/v1/chat:
+   - _extract_attachment_context(attachment) -> OCR -> texto
+   - Texto concatenado ao contexto da pergunta
+   - RAG processa mensagem + contexto do arquivo
+```
+
 ## Limitacoes Conhecidas
 
 - Apenas 1 arquivo por mensagem (nao suporta multiplos)

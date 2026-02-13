@@ -199,6 +199,66 @@ class ChatRequest(BaseModel):
         return v
 ```
 
+## Seguranca do Chat (Auditoria 2026-02-12)
+
+O endpoint `POST /api/v1/chat` recebeu 5 camadas de seguranca:
+
+### Rate Limiting
+
+```python
+# blueprints/medical_core_blueprint.py
+from core.security.production_rate_limiter import medical_chat_limit
+
+@medical_core_bp.route('/chat', methods=['POST'])
+@medical_chat_limit  # 20/minute por IP
+def chat():
+```
+
+### Input Sanitization + Hard Limit
+
+```python
+# Rejeita antes de qualquer processamento
+raw_message = (data.get('message') or data.get('question', ''))
+if len(raw_message) > 5000:
+    return api_error('Message too long', 'MESSAGE_TOO_LONG', 400)
+
+# Sanitiza HTML, control chars, trunca a 2000
+validator = get_input_validator()
+message = validator.sanitize_string(message, max_length=2000)
+```
+
+### Limites Alinhados Frontend-Backend
+
+| Camada | Limite | Detalhe |
+|--------|--------|---------|
+| Backend hard limit | 5000 chars | Rejeita antes de qualquer processamento |
+| Backend sanitizacao | 2000 chars | `sanitize_string(msg, max_length=2000)` |
+| Frontend AccessibleChatInput | 2000 chars | `maxLength={2000}` |
+| Frontend ModernChatInput | 2000 chars | `maxLength={2000}` |
+
+### Scope Detection (Pre-RAG Filter)
+
+```python
+# Non-blocking: se falhar, chat continua normalmente
+try:
+    from core.validation.scope_detector import detect_question_scope
+    scope_result = detect_question_scope(message)
+    if scope_result and not scope_result.get('is_in_scope', True):
+        return jsonify({
+            'answer': f"Essa pergunta esta fora do meu escopo...",
+            'rag_system': 'scope_filtered',
+            'confidence': 0.1
+        }), 200
+except Exception:
+    logger.warning("Scope detection failed (non-blocking)")
+```
+
+### Label de Validacao Medica
+
+Corrigido de `medical_validation: 'completed'` (falso) para `'not_performed'`. O `MedicalResponseValidator` nao e executado durante o chat, apenas no endpoint dedicado `/api/v1/validate/medical`.
+
+---
+
 ## CORS
 
 ```python

@@ -39,6 +39,18 @@ Auditoria completa de todas as funcionalidades do projeto com status de implemen
 - Limite de 5MB por arquivo, tipos MIME validados
 - Texto extraido e concatenado ao contexto da mensagem
 
+**Auditoria de Chat (2026-02-12):** 12 bugs corrigidos, 5 melhorias de UX:
+- Rate limiting `@medical_chat_limit` aplicado ao endpoint
+- Input sanitization via `InputValidator.sanitize_string(msg, max_length=2000)` + hard limit 5000 chars
+- Label `medical_validation` corrigido de `'completed'` (falso) para `'not_performed'`
+- Scope detection integrado: filtra perguntas fora do escopo antes do RAG
+- Fix duplicacao de mensagens no frontend (parametro `skipUserMessageAdd`)
+- Attachments agora chegam ao backend OCR via `sendChatMessage` direto
+- FeedbackWidget usa API real (`/api/v1/feedback`) em vez de simulacao
+- Perguntas-exemplo por persona no empty state
+- Preview chip de anexo com botao remover
+- Textarea multi-linha com auto-resize no ModernChatInput
+
 **Problemas remanescentes:**
 - Quando o RAG falha, o fallback retorna resposta generica estatica que NAO responde a pergunta do usuario
 - Sem RAG conectado, nenhuma pergunta e realmente respondida
@@ -243,6 +255,18 @@ Todos requerem JWT auth, input validation, rate limiting.
 - Upload de arquivos (PNG, JPG, WEBP, PDF ate 5MB)
 - Conversao base64, validacao client-side, toast notifications
 - Backend processa OCR e concatena texto extraido ao contexto
+
+**Auditoria de Chat (2026-02-12):** 7 bugs corrigidos, 3 melhorias de UX no frontend:
+- Fix duplicacao de mensagens: parametro `skipUserMessageAdd` evita dupla insercao entre stores
+- Fix attachment nao chegava ao OCR: rota com attachment via `sendChatMessage` direto ao backend
+- Fix FeedbackWidget usava `setTimeout` fake -> agora `fetch` real ao `/api/v1/feedback`
+- Fix FeedbackWidget buscava personas de URL errada -> usa `getPersonas()` de `@/services/api`
+- Fix `api.test.ts` reescrito com imports, endpoints e tipos corretos
+- Fix `console.log` em producao -> substituido por `logger` de `@/utils/logger`
+- Fix limite de caracteres inconsistente: `ModernChatInput` alinhado a 2000 (era 1000)
+- Perguntas-exemplo por persona no empty state (4 sugestoes por persona)
+- Preview chip de anexo com nome, tamanho e botao remover
+- Textarea multi-linha com auto-resize no `ModernChatInput` (era `<input type="text">`)
 
 ---
 

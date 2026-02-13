@@ -227,6 +227,34 @@ test.describe('Chat Flow', () => {
 });
 ```
 
+## E2E: Chat Usability & Accuracy (Novo - 2026-02-12)
+
+Arquivo: `tests/e2e/chat-usability-accuracy.spec.ts`
+
+Suite Playwright com 12 grupos de testes cobrindo usabilidade e acuracia do chat:
+
+| # | Suite | Testes | Foco |
+|---|-------|--------|------|
+| 1 | Chat Page Structure | 4 | Renderizacao, header, input, acessibilidade |
+| 2 | Persona Selection | 4 | Selecao visual, troca de persona, highlights |
+| 3 | Empty State & Suggestions | 3 | Perguntas-exemplo por persona, click-to-send |
+| 4 | Message Sending Flow | 4 | Envio, exibicao, feedback visual, scroll |
+| 5 | Character Limits | 3 | Limite 2000, warning 1600, critico 1900 |
+| 6 | Textarea Behavior | 3 | Multi-linha, Enter envia, Shift+Enter quebra |
+| 7 | Attachment Preview | 4 | Chip visual, remocao, tipos invalidos, tamanho |
+| 8 | Accessibility | 4 | ARIA labels, teclado, contrast, screen reader |
+| 9 | Response Accuracy | 5 | PQT-U, rifampicina, escopo, persona-specific |
+| 10 | Feedback Widget | 3 | Thumbs up/down, submit, API call real |
+| 11 | Edge Cases | 3 | Mensagem vazia, caracteres especiais, reconexao |
+| 12 | Mobile Responsiveness | 3 | Layout, teclado virtual, swipe |
+
+Execucao:
+```bash
+npx playwright test tests/e2e/chat-usability-accuracy.spec.ts --project=chromium
+```
+
+---
+
 ## Coverage
 
 ### Metas

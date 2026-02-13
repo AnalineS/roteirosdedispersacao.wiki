@@ -315,3 +315,68 @@ export function ChatError({ error, onRetry }: ChatErrorProps) {
 - Status de envio
 - Erros de conexao
 - Feedback de upload de arquivo
+
+## Auditoria e Correcoes (2026-02-12)
+
+### Backend - Seguranca
+
+| Correcao | Arquivo | Detalhe |
+|----------|---------|---------|
+| Rate limiting no `/chat` | `medical_core_blueprint.py` | Decorator `@medical_chat_limit` aplicado |
+| Sanitizacao de input | `medical_core_blueprint.py` | `InputValidator.sanitize_string(msg, max_length=2000)` |
+| Hard limit de tamanho | `medical_core_blueprint.py` | Rejeita mensagens > 5000 chars antes de processar |
+| Label de validacao | `medical_core_blueprint.py` | `medical_validation: 'not_performed'` (era `'completed'` falso) |
+| Scope detection | `medical_core_blueprint.py` | Filtra perguntas fora do escopo antes do RAG |
+
+### Frontend - Bugs Corrigidos
+
+| Bug | Arquivo | Correcao |
+|-----|---------|----------|
+| Mensagens duplicadas | `useChat.ts`, `page.tsx` | Parametro `skipUserMessageAdd` evita duplicacao entre stores |
+| Attachment nao chegava ao OCR | `useChat.ts` | Rota com attachment via `sendChatMessage` direto ao backend |
+| Feedback simulado | `FeedbackWidget.tsx` | `setTimeout` substituido por `fetch` real ao `/api/v1/feedback` |
+| URL de personas errada | `FeedbackWidget.tsx` | `fetch('/api/personas')` trocado por `getPersonas()` |
+| Testes quebrados | `api.test.ts` | Reescrito com imports, endpoints e tipos corretos |
+| console.log em producao | `page.tsx` | Substituido por `logger` de `@/utils/logger` |
+| Limite de caracteres inconsistente | `ModernChatInput.tsx` | `maxLength` alinhado a 2000 (era 1000) |
+
+### Frontend - Melhorias de UX
+
+| Melhoria | Arquivo | Detalhe |
+|----------|---------|---------|
+| Perguntas-exemplo por persona | `ChatEmptyState.tsx` | 4 sugestoes por persona (dr_gasnelio, ga) |
+| Preview de anexo | `AccessibleChatInput.tsx` | Chip com nome, tamanho e botao remover |
+| Textarea multi-linha | `ModernChatInput.tsx` | `<input>` convertido para `<textarea>` com auto-resize |
+
+### Limites Alinhados
+
+| Camada | Limite | Detalhe |
+|--------|--------|---------|
+| Backend hard limit | 5000 chars | Rejeita antes de qualquer processamento |
+| Backend sanitizacao | 2000 chars | `sanitize_string(msg, max_length=2000)` |
+| Frontend AccessibleChatInput | 2000 chars | `maxLength={2000}` |
+| Frontend ModernChatInput | 2000 chars | `maxLength={2000}` |
+
+### Fluxo de Mensagem Corrigido
+
+```
+1. Usuario digita mensagem + opcional: anexa arquivo
+2. page.tsx:sendMessageWithHistory()
+   - Captura pendingAttachment antes de limpar estado
+   - Cria userMessage com texto descritivo para display
+   - Adiciona ao conversation history (store unico)
+   - Chama sendMessage(msg, persona, 0, skipUserMessageAdd=true, attachment)
+3. useChat.ts:sendMessage()
+   - NAO adiciona userMessage (skipUserMessageAdd=true)
+   - Se attachment com base64Data presente:
+     -> Chama sendChatMessage() direto ao backend (OCR path)
+   - Se sem attachment:
+     -> Chama personaRAG.queryWithPersona() (RAG local)
+4. Backend /api/v1/chat:
+   - Rate limiting (medical_chat_limit)
+   - Sanitizacao (InputValidator)
+   - Scope detection (filtra fora de escopo)
+   - OCR de attachment se presente
+   - RAG query com contexto completo
+   - Resposta com confidence e sources
+```

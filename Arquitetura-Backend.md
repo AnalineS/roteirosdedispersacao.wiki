@@ -49,6 +49,28 @@ POST /api/v1/scope               # Verificacao de escopo (hanseniase/PQT)
 GET  /api/v1/diagnostics/embeddings  # Diagnostico de embeddings
 ```
 
+**Fluxo do `/api/v1/chat` (atualizado 2026-02-12):**
+
+```
+POST /api/v1/chat
+   │
+   ├─ @medical_chat_limit (20/min por IP)
+   │
+   ├─ Hard limit: len(raw_message) > 5000 -> 400
+   │
+   ├─ InputValidator.sanitize_string(msg, max_length=2000)
+   │
+   ├─ Scope detection (non-blocking):
+   │   └─ Fora de escopo? -> resposta de redirecionamento
+   │
+   ├─ Attachment OCR (se presente):
+   │   └─ _extract_attachment_context() -> texto concatenado
+   │
+   ├─ RAG query com contexto completo
+   │
+   └─ Response: {answer, persona, confidence, sources, medical_validation: 'not_performed'}
+```
+
 ### 2. Personas
 
 ```python
