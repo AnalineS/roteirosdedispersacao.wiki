@@ -111,11 +111,18 @@ components/
 ```
 components/
 ├── chat/
-│   ├── ChatInterface.tsx
-│   ├── MessageList.tsx
-│   ├── MessageInput.tsx
-│   ├── PersonaAvatar.tsx
-│   └── RoutingIndicator.tsx
+│   ├── modern/
+│   │   ├── ModernChatContainer.tsx   # Container principal (memo)
+│   │   ├── ModernChatHeader.tsx      # Header com PersonaSwitch
+│   │   ├── ChatEmptyState.tsx        # Tela inicial com cards/perguntas
+│   │   ├── ChatMessagesArea.tsx      # Area de mensagens com scroll
+│   │   ├── ChatErrorMessage.tsx      # Erros classificados (#330)
+│   │   ├── PersonaSwitch.tsx         # Toggle dr_gasnelio/ga
+│   │   ├── SmartIndicators.tsx       # Sentimento/RAG/fallback
+│   │   └── ExportChatModal.tsx       # Exportacao de conversa
+│   └── accessibility/
+│       ├── AccessibleChatInput.tsx   # Input WCAG 2.1 AA
+│       └── ChatAccessibilityProvider.tsx
 ```
 
 ### Personas
@@ -123,9 +130,17 @@ components/
 ```
 components/
 ├── personas/
-│   ├── PersonaSelectorUnified.tsx
-│   ├── PersonaCard.tsx
-│   └── PersonaContext.tsx
+│   ├── PersonaSelectorUnified.tsx    # Cards na homepage
+│   └── PersonaCard.tsx               # Card individual
+
+contexts/
+├── PersonaContext/
+│   ├── PersonaContext.tsx             # Provider + hooks exportados
+│   ├── usePersonaResolution.ts       # Pipeline de resolucao (6 fontes)
+│   ├── usePersonaActions.ts          # setPersona, clearPersona
+│   ├── analytics.ts                  # Tracking de eventos
+│   ├── utils.ts                      # localStorage, historico
+│   └── types.ts                      # ValidPersonaId, PersonaSource
 ```
 
 ### Educacional
@@ -161,25 +176,29 @@ components/
 ### Context API
 
 ```typescript
-// PersonaContext - Estado global da persona selecionada
-const PersonaContext = createContext<PersonaContextType>({
-  selectedPersona: null,
-  setPersona: () => {},
-  isLoading: false
-});
+// PersonaContext - Resolucao assincrona com pipeline de prioridades
+// URL > explicita > perfil > recomendacao > historico > default('ga')
+const PersonaContext = createContext<PersonaContextValue | null>(null);
 ```
 
 ### Custom Hooks
 
 | Hook | Uso |
 |------|-----|
-| `usePersonaState` | Estado da persona |
-| `usePersonaFromURL` | Persistencia na URL |
-| `useChat` | Logica do chat |
+| `usePersonaContext` | Estado completo de persona + acoes |
+| `useCurrentPersona` | Persona atual + config + loading |
+| `usePersonaActions` | setPersona, clearPersona, isPersonaAvailable |
+| `usePersonaAnalytics` | Historico e estatisticas de persona |
+| `useSafePersonaFromURL` | Sincronizacao de persona via URL |
+| `usePersonasEnhanced` | Fetch de personas com cache e auto-refresh |
+| `useChat` | Mensagens, sentimento, RAG, erros |
+| `useConversationHistory` | Historico de conversas (localStorage) |
+| `useIntelligentRouting` | Roteamento automatico de persona |
+| `useChatNavigation` | Navegacao entre mensagens |
 | `useAuth` | Autenticacao |
 | `useAnalytics` | Tracking de eventos |
 | `useUnifiedAnalytics` | Analytics unificado |
-| `useGoogleAnalyticsTracking` | GA4 tracking |
+| `useLGPDConsent` | Consentimento LGPD |
 
 ## Services
 

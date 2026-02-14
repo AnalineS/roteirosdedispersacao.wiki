@@ -380,3 +380,51 @@ export function ChatError({ error, onRetry }: ChatErrorProps) {
    - RAG query com contexto completo
    - Resposta com confidence e sources
 ```
+
+### Correcoes de Persona e Envio (2026-02-13)
+
+7 bugs corrigidos no fluxo de selecao de persona e envio de mensagens.
+
+#### Causa Raiz
+
+O `selectedPersona` no `page.tsx` ficava `null` durante resolucao assincrona do `PersonaContext`, bloqueando `handleSendMessage` (que faz `if (!selectedPersona) return`) e impedindo qualquer interacao com o chat. O `PersonaSwitch` exibia `'ga'` como selecionado mesmo com estado `null` (`selected || 'ga'`).
+
+#### Bugs Corrigidos
+
+| # | Bug | Arquivo | Correcao |
+|---|-----|---------|----------|
+| 1 | `handlePersonaChange` falhava silenciosamente | `page.tsx` | Estado local definido ANTES da chamada assincrona ao contexto |
+| 2 | `selectedPersona` null durante resolucao | `page.tsx` | Inicializacao com fallback para `localStorage` |
+| 3 | Sync effect usava `queueMicrotask` | `page.tsx` | Substituido por `setSelectedPersona` direto, `contextPersona` como unica dependencia |
+| 4 | Stale conversation check antes de declaracoes | `page.tsx` | `useEffect` movido para depois das declaracoes de state/hooks (TS2448) |
+| 5 | PersonaSwitch mostrava `'ga'` com `null` | `PersonaSwitch.tsx` | Estado neutro (cinza, slider centralizado com "?") quando `selected` e `null` |
+| 6 | Empty state sem orientacao | `ModernChatContainer.tsx` | `ChatEmptyState` exibido quando persona selecionada mas sem mensagens |
+| 7 | Fallback `personaId` invalido | `ModernChatContainer.tsx` | `'gasnelio'` corrigido para `'dr_gasnelio'` |
+
+#### Fluxo de Selecao Corrigido
+
+```
+1. Pagina carrega -> selectedPersona = contextPersona || localStorage || null
+2. PersonaSwitch exibe estado neutro (cinza, "?") se null
+3. Usuario clica no toggle ou card de persona
+4. handlePersonaChange(personaId):
+   a. setSelectedPersona(personaId)     # UI responde imediatamente
+   b. createConversation(personaId)     # Nova conversa criada
+   c. clearAnalysis()                   # Limpa routing
+   d. Se pendingQuestion: envia automaticamente via sendMessageWithHistory()
+   e. await setPersona(personaId)       # Propaga ao contexto (non-blocking)
+5. ChatEmptyState mostra perguntas-exemplo para a persona selecionada
+6. Usuario digita e envia -> fluxo normal de mensagem
+```
+
+#### Fluxo de Pergunta Pendente
+
+```
+1. Usuario digita pergunta SEM persona selecionada
+2. Pergunta armazenada em pendingQuestion
+3. Usuario seleciona persona via toggle/card
+4. handlePersonaChange detecta pendingQuestion
+5. Limpa input e pendingQuestion
+6. Envia automaticamente via sendMessageWithHistory(question, personaId)
+7. Se falha: restaura pergunta no inputValue
+```

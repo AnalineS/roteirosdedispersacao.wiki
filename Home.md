@@ -48,7 +48,16 @@ Plataforma educacional para orientacao sobre dispensacao de medicamentos para ha
 - WCAG 2.1 AA
 - LGPD compliance
 
-## Atualizacao Recente (2026-02-12)
+## Atualizacao Recente (2026-02-13)
+
+- Chat funcional: selecao de persona, envio de mensagens e RAG operacionais
+- PersonaSwitch com estado neutro quando sem selecao
+- Inicializacao de persona com fallback localStorage
+- Auto-envio de pergunta pendente ao selecionar persona
+- ChatEmptyState com perguntas-exemplo por persona
+- 7 bugs corrigidos no fluxo de persona/chat
+
+## Atualizacao Anterior (2026-02-12)
 
 - Gamificacao backend com 9 endpoints reais
 - Upload de arquivos no chat (imagens + PDF com OCR)

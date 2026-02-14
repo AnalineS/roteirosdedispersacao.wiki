@@ -1,241 +1,175 @@
 # Integracao Frontend - Personas
 
-## Context API
+## PersonaContext
 
-### PersonaContext
+### Arquitetura
+
+```
+contexts/PersonaContext/
+├── PersonaContext.tsx      # Provider + hooks exportados
+├── usePersonaResolution.ts # Pipeline de resolucao
+├── usePersonaActions.ts    # setPersona, clearPersona, refreshPersonas
+├── analytics.ts            # Tracking de eventos de persona
+├── utils.ts                # Funcoes utilitarias
+├── types.ts                # Tipos TypeScript
+└── index.ts                # Exports limpos
+```
+
+### PersonaContextValue
 
 ```typescript
-// contexts/PersonaContext.tsx
-
-interface PersonaContextType {
-  selectedPersona: 'dr-gasnelio' | 'ga' | null;
-  setPersona: (persona: 'dr-gasnelio' | 'ga') => void;
+interface PersonaContextValue {
+  currentPersona: ValidPersonaId | null;     // 'dr_gasnelio' | 'ga'
+  availablePersonas: Record<string, PersonaConfig>;
+  history: PersonaHistoryEntry[];
   isLoading: boolean;
-  personaInfo: PersonaInfo | null;
-}
+  error: string | null;
 
-export const PersonaContext = createContext<PersonaContextType>({
-  selectedPersona: null,
-  setPersona: () => {},
-  isLoading: false,
-  personaInfo: null
-});
-
-export function PersonaProvider({ children }: { children: ReactNode }) {
-  const [selectedPersona, setSelectedPersona] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [personaInfo, setPersonaInfo] = useState<PersonaInfo | null>(null);
-
-  const setPersona = useCallback(async (persona: string) => {
-    setIsLoading(true);
-    setSelectedPersona(persona);
-
-    const info = await fetchPersonaInfo(persona);
-    setPersonaInfo(info);
-
-    setIsLoading(false);
-  }, []);
-
-  return (
-    <PersonaContext.Provider value={{
-      selectedPersona,
-      setPersona,
-      isLoading,
-      personaInfo
-    }}>
-      {children}
-    </PersonaContext.Provider>
-  );
+  setPersona: (id: ValidPersonaId, source?: PersonaSource) => Promise<void>;
+  clearPersona: () => void;
+  getPersonaConfig: (id: ValidPersonaId) => PersonaConfig | null;
+  isPersonaAvailable: (id: ValidPersonaId) => boolean;
+  getRecommendedPersona: () => ValidPersonaId | null;
+  refreshPersonas: () => Promise<void>;
 }
 ```
 
-## Custom Hooks
+### Pipeline de Resolucao
 
-### usePersonaState
+Prioridade (maior para menor):
+
+| # | Fonte | Descricao |
+|---|-------|-----------|
+| 1 | URL | `?persona=ga` via `useSafePersonaFromURL` |
+| 2 | Explicita | `setPersona()` chamado pelo usuario |
+| 3 | Perfil | `profile.selectedPersona` do usuario |
+| 4 | Recomendacao | Baseado no tipo de perfil |
+| 5 | Historico | Persona mais usada |
+| 6 | Default | `'ga'` |
+
+### Hooks Exportados
+
+| Hook | Retorno |
+|------|---------|
+| `usePersonaContext()` | Estado completo + acoes |
+| `useCurrentPersona()` | `{ persona, config, isLoading }` |
+| `usePersonaActions()` | `{ setPersona, clearPersona, isPersonaAvailable }` |
+| `usePersonaAnalytics()` | `{ history, stats }` |
+
+### Persistencia
+
+| Camada | Mecanismo |
+|--------|-----------|
+| URL | `useSafePersonaFromURL` sincroniza `?persona=` |
+| localStorage | `selectedPersona` + `personaLastChanged` |
+| Contexto React | Resolucao assincrona com ref guard |
+| Estado local (page.tsx) | Fallback para localStorage na inicializacao |
+
+## PersonaSwitch (Chat Header)
+
+Toggle compacto no header do chat para alternar entre personas.
+
+### Interface
 
 ```typescript
-// hooks/usePersonaState.ts
+// components/chat/modern/PersonaSwitch.tsx
 
-export function usePersonaState() {
-  const context = useContext(PersonaContext);
-
-  if (!context) {
-    throw new Error('usePersonaState must be used within PersonaProvider');
-  }
-
-  return context;
+interface PersonaSwitchProps {
+  personas: Record<string, Persona>;
+  selected: string | null;           // null = sem selecao
+  onChange: (personaId: string) => void;
+  isMobile?: boolean;
 }
 ```
 
-### usePersonaFromURL
+### Estados Visuais
 
-```typescript
-// hooks/usePersonaFromURL.ts
+| Estado | Background | Slider | Labels |
+|--------|-----------|--------|--------|
+| Sem selecao (`null`) | Cinza neutro | Centralizado com "?" | Ambos esmaecidos |
+| Dr. Gasnelio | Azul escuro | Esquerda com avatar | "Dr. Gasnelio" em negrito |
+| Ga | Rosa/coral | Direita com avatar | "Ga" em negrito |
 
-export function usePersonaFromURL() {
-  const { setPersona } = usePersonaState();
-  const searchParams = useSearchParams();
-  const router = useRouter();
+### Comportamento
 
-  useEffect(() => {
-    const personaParam = searchParams.get('persona');
-    if (personaParam && ['dr-gasnelio', 'ga'].includes(personaParam)) {
-      setPersona(personaParam);
-    }
-  }, [searchParams, setPersona]);
-
-  const updateURL = useCallback((persona: string) => {
-    router.push(`?persona=${persona}`, { scroll: false });
-  }, [router]);
-
-  return { updateURL };
-}
+```
+Primeiro clique (sem selecao): seleciona 'ga'
+Cliques seguintes: alterna entre 'ga' e 'dr_gasnelio'
+Transicao: 200ms com feedback visual (spinner + opacity 0.6)
+Mobile: labels ocultados, exibe avatar + nome da persona atual
 ```
 
-## Componentes
+## Componentes de Selecao
 
-### PersonaSelectorUnified
+### PersonaSelectorUnified (Homepage)
+
+Cards de persona na homepage para selecao inicial.
 
 ```typescript
 // components/personas/PersonaSelectorUnified.tsx
-
-export function PersonaSelectorUnified() {
-  const { selectedPersona, setPersona, isLoading } = usePersonaState();
-  const { updateURL } = usePersonaFromURL();
-
-  const personas = [
-    {
-      id: 'dr-gasnelio',
-      name: 'Dr. Gasnelio',
-      description: 'Farmaceutico clinico especialista',
-      icon: '/images/dr-gasnelio.png',
-      style: 'Tecnico e cientifico'
-    },
-    {
-      id: 'ga',
-      name: 'Ga',
-      description: 'Assistente educadora empatica',
-      icon: '/images/ga.png',
-      style: 'Simples e acolhedor'
-    }
-  ];
-
-  const handleSelect = (personaId: string) => {
-    setPersona(personaId);
-    updateURL(personaId);
-  };
-
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      {personas.map((persona) => (
-        <PersonaCard
-          key={persona.id}
-          persona={persona}
-          isSelected={selectedPersona === persona.id}
-          onSelect={() => handleSelect(persona.id)}
-          isLoading={isLoading}
-        />
-      ))}
-    </div>
-  );
-}
+// Exibe cards lado a lado com avatar, nome, descricao e estilo
+// Clique direciona para /chat?persona={id}
 ```
 
-### PersonaCard
+### ChatEmptyState (Tela Inicial do Chat)
 
-```typescript
-// components/personas/PersonaCard.tsx
+Exibido quando `!selectedPersona || messages.length === 0`.
 
-interface PersonaCardProps {
-  persona: PersonaInfo;
-  isSelected: boolean;
-  onSelect: () => void;
-  isLoading: boolean;
-}
-
-export function PersonaCard({
-  persona,
-  isSelected,
-  onSelect,
-  isLoading
-}: PersonaCardProps) {
-  return (
-    <button
-      onClick={onSelect}
-      disabled={isLoading}
-      className={cn(
-        "p-6 rounded-lg border-2 transition-all",
-        isSelected
-          ? "border-primary bg-primary/10"
-          : "border-gray-200 hover:border-gray-300"
-      )}
-      aria-pressed={isSelected}
-      aria-label={`Selecionar ${persona.name}`}
-    >
-      <Image
-        src={persona.icon}
-        alt={persona.name}
-        width={80}
-        height={80}
-        className="mx-auto mb-4"
-      />
-      <h3 className="text-xl font-bold">{persona.name}</h3>
-      <p className="text-gray-600">{persona.description}</p>
-      <span className="text-sm text-gray-500">{persona.style}</span>
-    </button>
-  );
-}
+```
+┌────────────────────────────────────────┐
+│  Sem persona: Cards de ambas personas  │
+│  Com persona: Perguntas-exemplo (4x)   │
+│  + Botao para trocar persona           │
+└────────────────────────────────────────┘
 ```
 
-## Integracao com Chat
+## Integracao com Chat (page.tsx)
 
-### ChatInterface
+### Estado Local vs Contexto
+
+O `page.tsx` mantém `selectedPersona` como estado local com sincronizacao ao `PersonaContext`:
 
 ```typescript
-// components/chat/ChatInterface.tsx
+// Inicializacao: contexto > localStorage > null
+const [selectedPersona, setSelectedPersona] = useState<string | null>(() => {
+  if (contextPersona) return contextPersona;
+  if (typeof window !== 'undefined') {
+    return safeLocalStorage()?.getItem('selectedPersona') || null;
+  }
+  return null;
+});
 
-export function ChatInterface() {
-  const { selectedPersona, personaInfo } = usePersonaState();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState('');
+// Sincronizacao unidirecional: contexto -> local
+useEffect(() => {
+  if (contextPersona && contextPersona !== selectedPersona) {
+    setSelectedPersona(contextPersona);
+  }
+}, [contextPersona]);
+```
 
-  const sendMessage = async () => {
-    if (!input.trim() || !selectedPersona) return;
+### handlePersonaChange
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: input
-    };
+Estado local definido ANTES da chamada assincrona ao contexto para resposta imediata da UI:
 
-    setMessages(prev => [...prev, userMessage]);
-    setInput('');
+```typescript
+const handlePersonaChange = useCallback(async (personaId: string) => {
+  // 1. UI responde imediatamente
+  setSelectedPersona(personaId);
+  createConversation(personaId);
+  clearAnalysis();
 
-    const response = await chatService.sendMessage(input, selectedPersona);
+  // 2. Envia pergunta pendente se existir
+  if (pendingQuestion) {
+    await sendMessageWithHistory(pendingQuestion, personaId);
+  }
 
-    const assistantMessage: Message = {
-      id: (Date.now() + 1).toString(),
-      role: 'assistant',
-      content: response.message,
-      persona: selectedPersona
-    };
-
-    setMessages(prev => [...prev, assistantMessage]);
-  };
-
-  return (
-    <div className="flex flex-col h-full">
-      <ChatHeader persona={personaInfo} />
-      <MessageList messages={messages} />
-      <MessageInput
-        value={input}
-        onChange={setInput}
-        onSend={sendMessage}
-        disabled={!selectedPersona}
-      />
-    </div>
-  );
-}
+  // 3. Propaga ao contexto (non-blocking)
+  try {
+    await setPersona(personaId as ValidPersonaId, 'explicit');
+  } catch (error) {
+    logger.error('Erro ao propagar persona para contexto:', error);
+  }
+}, [setPersona, createConversation, clearAnalysis, pendingQuestion, sendMessageWithHistory]);
 ```
 
 ## API Integration
@@ -243,34 +177,29 @@ export function ChatInterface() {
 ### Chat Service
 
 ```typescript
-// services/chatService.ts
+// services/api.ts - sendChatMessage()
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL;
+POST /api/v1/chat
+Body: {
+  message: string,      // tambem aceita 'question'
+  persona: string,      // tambem aceita 'personality_id'
+  session_id?: string,
+  attachment?: ChatAttachmentPayload
+}
 
-export const chatService = {
-  async sendMessage(message: string, persona: string): Promise<ChatResponse> {
-    const response = await fetch(`${API_BASE}/api/v1/chat`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        message,
-        persona,
-        session_id: getSessionId()
-      })
-    });
-
-    if (!response.ok) {
-      throw new Error('Chat request failed');
-    }
-
-    return response.json();
-  },
-
-  async getPersonaInfo(persona: string): Promise<PersonaInfo> {
-    const response = await fetch(`${API_BASE}/api/v1/personas/${persona}`);
-    return response.json();
-  }
-};
+Response: {
+  response: string,
+  confidence: number,
+  sources: string[],
+  persona: string
+}
 ```
+
+### Persona IDs
+
+| ID | Persona | Modelo |
+|----|---------|--------|
+| `dr_gasnelio` | Dr. Gasnelio (tecnico) | Meta Llama 3.2-3B |
+| `ga` | Ga (empatica) | Kimie K2 Chat |
+
+IDs usam underscore (`dr_gasnelio`), nao hifen.
